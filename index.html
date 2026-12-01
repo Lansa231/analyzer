@@ -4105,7 +4105,7 @@ function tabRequests({requests}){
 }
 const tgLink=u=>{ const s=String(u||'').trim(); return /^https?:\/\/(t\.me|telegram\.me|telegram\.dog)\/\S+$/i.test(s)?s:null; };
 const itemUrl=it=>it.url||(it.fileId?`https://drive.google.com/file/d/${it.fileId}/view`:'#');
-const thumbImg=id=>`<img src="https://drive.google.com/thumbnail?id=${id}&sz=w400" alt="" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'pdfph',textContent:'<i data-lucide="file-text"></i>'}))">`;
+const thumbImg=id=>`<img src="https://drive.google.com/thumbnail?id=${id}&sz=w400" alt="" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'pdfph',textContent:'📄'}))">`;
 const itemThumb=it=>it.fileId&&!it.url?thumbImg(it.fileId):'<div class="pdfph"><i data-lucide="send"></i></div>';
 async function tabFiles(){
   $("#tabBody").innerHTML='<div class="card"><p class="sub">Loading…</p></div>';
