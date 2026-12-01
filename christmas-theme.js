@@ -7,11 +7,14 @@
  *   • Santa hat on every card (and a small one on the header logo)
  *   • A few baubles hanging from the sticky header bar (visible on every page)
  *   • Soft snowfall (icy blue on light theme, white on dark)
+ *   • Festive recolor of the whole site: PALETTE = 'red' or 'green' (RECOLOR = false keeps your blue)
  */
 (function () {
   // ===== SETTINGS =====
   var ENABLED = true;
   var EXPIRES = new Date('2027-01-03T00:00:00');
+  var RECOLOR = true;                                    // festive recolor on/off
+  var PALETTE = 'red';                                   // 'red' (cranberry) or 'green' (pine)
   var SNOW_COUNT = 45;                                   // phones get about half
   var HAT_TARGETS = ['.card', '.lp .class-card', '.lp .feat'];   // cards that get a hat
   var LOGO_TARGET = 'header .logo';                      // small hat on the logo ('' to disable)
@@ -68,6 +71,40 @@
   style.id = 'xmas-style';
   style.textContent = css;
   document.head.appendChild(style);
+
+
+  // ---------- festive palette (overrides the site's CSS variables) ----------
+  var PALETTES = {
+    red: {
+      lightVars: '--bg:#fbf5f4;--ink:#2a1517;--muted:#7a5a5d;--line:#efdcdc;--brand:#b4232f;--brand2:#e0525a;--brand-soft:#fde8ea;--brand-bg:#fde8ea',
+      darkVars:  '--bg:#1a0d0f;--card:#261417;--ink:#f6e9ea;--muted:#b79497;--line:#46252a;--brand:#ff6b76;--brand2:#ffa3a8;--brand-soft:#3a1a1f;--brand-bg:#3a1a1f',
+      tint: 'rgba(110,12,24,.38)',
+      banner: 'linear-gradient(115deg,rgba(30,4,8,.55),rgba(30,4,8,.8)),linear-gradient(135deg,#5c0f1a,#9b1c2b 55%,#d6454f)',
+      shadow: 'rgba(180,35,47,.28)', meta: '#b4232f'
+    },
+    green: {
+      lightVars: '--bg:#f3f8f4;--ink:#12261b;--muted:#587061;--line:#d9e8dd;--brand:#157347;--brand2:#2fa36b;--brand-soft:#e2f3e8;--brand-bg:#e2f3e8',
+      darkVars:  '--bg:#0a1810;--card:#112419;--ink:#e6f0e8;--muted:#8fae99;--line:#1d3a29;--brand:#4fd18b;--brand2:#9be8bd;--brand-soft:#0e3322;--brand-bg:#0e3322',
+      tint: 'rgba(6,60,34,.38)',
+      banner: 'linear-gradient(115deg,rgba(2,26,15,.55),rgba(2,26,15,.8)),linear-gradient(135deg,#0b3d2a,#14532d 55%,#2fa36b)',
+      shadow: 'rgba(21,115,71,.28)', meta: '#157347'
+    }
+  };
+  if (RECOLOR) {
+    var P = PALETTES[PALETTE] || PALETTES.red;
+    var pal =
+      ':root[data-theme="light"]{' + P.lightVars + '}' +
+      ':root[data-theme="dark"]{' + P.darkVars + '}' +
+      '.lp-hero-bg::before{content:"";position:absolute;inset:0;background:' + P.tint + ';mix-blend-mode:multiply}' +
+      '.lp .portal-banner{background:' + P.banner + '}' +
+      '.lp .btn-primary-solid{box-shadow:0 6px 18px ' + P.shadow + '}';
+    var ps = document.createElement('style');
+    ps.id = 'xmas-colors';
+    ps.textContent = pal;
+    document.head.appendChild(ps);
+    var tc = document.querySelector('meta[name="theme-color"]');
+    if (tc) tc.setAttribute('content', P.meta);
+  }
 
   // ---------- decorate (re-runs when the SPA re-renders) ----------
   var cardSel = HAT_TARGETS.join(',');
