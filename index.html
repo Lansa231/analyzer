@@ -3160,14 +3160,14 @@ papersAll.forEach(p=>{
     app.innerHTML=`${back}<div id="svEditBox"></div>
     <div class="card"><div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;align-items:center">
       <div><b style="font-size:1.15rem"><i data-lucide="graduation-cap"></i> ${esc(s.fullName)}</b>${s.signedUp?'':' <span class="sub" style="display:inline">· has not signed up</span>'}</div>
-      <div>${adm&&s.signedUp?`<button class="btn btn-ghost btn-sm" id="svEdit"><i data-lucide="pencil"></i> Edit</button> `:''}<button class="btn btn-danger btn-sm" id="svDel">Remove student</button></div></div>
+      <div>${adm?`<button class="btn btn-ghost btn-sm" id="svEdit"><i data-lucide="pencil"></i> Edit</button> `:''}<button class="btn btn-danger btn-sm" id="svDel">Remove student</button></div></div>
       <div style="display:flex;gap:20px;flex-wrap:wrap;margin-top:12px">${info('NIC',s.nic)}${info('Barcode',s.barcode)}${info('Gender',s.gender)}${info('Batch',batch)}${info('Center',s.center)}${info('Mobile',s.mobile)}${info('WhatsApp',s.whatsapp)}${info('School',s.school)}${info('Email',s.email)}${info('Paid via',s.payMethod)}</div></div>
     ${rows.length?`<div class="card"><h2><i data-lucide="trending-up"></i> Progress</h2><canvas id="svC"></canvas></div>
     <div class="card"><h2><i data-lucide="file-text"></i> Paper-by-paper</h2><div class="tbl-wrap"><table><tr><th>Date</th><th>Paper</th><th>Marks</th><th>%</th><th>Grade</th><th>Rank</th><th>Status</th></tr>
     ${rows.map(r=>`<tr><td class="mono">${esc(r.p.date||'—')}</td><td>${esc(r.p.title)}</td><td class="mono"><b>${r.m}</b> / ${r.p.max}</td><td><span class="pill ${gCls(r.pc)}">${r.pc}%</span></td><td><span class="pill ${gCls(r.pc)}">${grade(r.pc)}</span></td><td>${r.rank} / ${r.n}</td><td>${r.p.published?'Published':'Hidden'}</td></tr>`).join('')}</table></div></div>`
     :'<div class="card"><p class="sub">No marks entered for this student yet.</p></div>'}`;
        if(rows.length) lazyChart('sv', $("#svC"), () => ({type:'line',data:{labels:rows.map(r=>r.p.title),datasets:[{label:'Score %',data:rows.map(r=>r.pc),borderColor:'#0369a1',backgroundColor:'rgba(3,105,161,.12)',fill:true,tension:.35,pointRadius:5,pointBackgroundColor:'#06b6d4'}]},options:{scales:{y:{min:0,max:100}}}}));
-    if($("#svEdit")) $("#svEdit").onclick = () => studentEditCard($("#svEditBox"), s, true, () => studentView());
+    if($("#svEdit")) $("#svEdit").onclick = () => s.signedUp   ? studentEditCard($("#svEditBox"), s, true, () => studentView())   : pendingEditCard($("#svEditBox"), nic, s, () => studentView());
     $("#svDel").onclick=async()=>{
       if(!confirm('Remove this student? Their marks will be deleted.')) return;
       busy(true);
@@ -3188,6 +3188,7 @@ function tabStudents({roster,rosterAll,papers}){
   const row=s=>`<tr><td><b><a class="nl" href="#/student/${encodeURIComponent(s.nic)}">${esc(s.fullName)}</a></b>${s.signedUp?'':' <span class="sub">(not signed up)</span>'}</td><td class="mono">${esc(s.realNic||'—')}</td><td class="mono">${esc(s.barcode||'—')}</td><td>${esc(s.batch)}</td><td>${esc(s.center||'—')}</td>
     <td>${esc(s.mobile||'—')}${s.whatsapp?`<br><span class="sub" style="margin:0">WA ${esc(s.whatsapp)}</span>`:''}</td><td>${esc(s.school||'—')}</td><td>${esc(s.payMethod||'—')}</td>
     <td style="text-align:right;white-space:nowrap">${adm&&s.signedUp?`<button class="btn btn-ghost btn-sm" data-edit="${s.uid}" data-name="${esc(s.fullName)}">Edit</button> `:''}
+    ${adm&&!s.signedUp?`<button class="btn btn-ghost btn-sm" data-pc="${esc(s.nic)}" data-cur="${esc(s.center||'')}">Center</button> `:''}
     <button class="btn btn-danger btn-sm" data-rm="${esc(s.nic)}" data-rnic="${esc(s.realNic||'')}" data-rbc="${esc(s.barcode||'')}" data-uid="${s.uid||''}">Remove</button></td></tr>`;
     const sumCard=(()=>{
     const B=rosterAll.filter(r=>r.batch===state.batch);
@@ -3215,6 +3216,16 @@ function tabStudents({roster,rosterAll,papers}){
     document.querySelectorAll('[data-edit]').forEach(b=>b.onclick=async()=>{
       const n=prompt('Edit student name:',b.dataset.name);
       if(n&&n.trim().length>=3){ busy(true); await updateDoc(doc(db,'students',b.dataset.edit),{fullName:n.trim()}); busy(false); teacherDash(); } });
+        document.querySelectorAll('[data-pc]').forEach(b=>b.onclick=async()=>{
+      const list=(state.lists&&state.lists.centers)||[];
+      const n=prompt('New center for this student:\n'+list.join(', '),b.dataset.cur);
+      if(n===null) return;
+      const c=n.trim();
+      if(c && !list.includes(c)){ alert('Please type one of the centers exactly as listed.'); return; }
+      busy(true);
+      try{ await updateDoc(doc(db,'pending',b.dataset.pc),{center:c}); }catch(e){ alert(friendly(e)); }
+      busy(false); teacherDash();
+    });
     document.querySelectorAll('[data-rm]').forEach(b=>b.onclick=async()=>{
       if(!confirm('Remove this student? Their marks will be deleted.')) return;
       busy(true);
@@ -3796,6 +3807,20 @@ async function studentEditCard(host,s,admin,onDone){
       if(!admin) profile={...profile,...d};
       busy(false); onDone();
     }catch(e){ busy(false); m.innerHTML=`<div class="err">${esc(friendly(e))}</div>`; }
+  };
+}
+  async function pendingEditCard(host,key,s,onDone){
+  const L=await getLists();
+  const O=(a,v)=>a.map(x=>`<option${x===v?' selected':''}>${esc(x)}</option>`).join('');
+  host.innerHTML=`<div class="card"><h2><i data-lucide="pencil"></i> Edit student (not signed up)</h2>
+    <p class="sub" style="margin:0 0 4px">This student hasn't created an account yet. Past papers keep the center they were entered with.</p>
+    <label>Center</label><select id="pe_c"><option value="">—</option>${O(L.centers,s.center)}</select>
+    <div class="row" style="margin-top:12px"><button class="btn btn-primary" id="pe_save" style="width:auto">Save</button><button class="btn btn-ghost" id="pe_cancel" style="width:auto">Cancel</button></div><div id="pe_msg"></div></div>`;
+  $("#pe_cancel").onclick=()=>{ host.innerHTML=''; };
+  $("#pe_save").onclick=async()=>{
+    busy(true);
+    try{ await updateDoc(doc(db,'pending',key),{center:$("#pe_c").value}); busy(false); onDone(); }
+    catch(e){ busy(false); $("#pe_msg").innerHTML=`<div class="err">${esc(friendly(e))}</div>`; }
   };
 }
 async function studentRequestCard(host){
