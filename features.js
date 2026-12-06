@@ -2,7 +2,7 @@
    index.html announces events; this file listens and adds things to the page.
    Everything lives inside one function so names cannot clash with index.html. */
 (function () { 
-  'use strict';
+  'use strict'; 
   if (window.__featuresLoaded) return;
   window.__featuresLoaded = true;
 
