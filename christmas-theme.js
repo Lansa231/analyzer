@@ -11,9 +11,7 @@
  */ 
 (function () {
   // ===== SETTINGS =====
-    var SHOW_SANTA = true;                 // set false (or delete the Santa section) in January
-  var SANTA_DARK  = '#ffffff';           // silhouette colour on the dark theme
-  var SANTA_LIGHT = '#8c1522';           // silhouette colour on the light theme
+
   var ENABLED = true;
   var EXPIRES = new Date('2027-01-03T00:00:00');
   var RECOLOR = true;                                    // festive recolor on/off
@@ -205,16 +203,30 @@
     if (document.hidden) cancelAnimationFrame(raf); else tick();
   });
   init(); tick();
-    // ===== Santa fly-by (integrated) =====
-  function santaIsDark() {
-    var de = document.documentElement;
+  
+})();
+// ===== Santa fly-by – self-contained, no settings needed =====
+;(function () {
+  'use strict';
+  var SHOW_SANTA  = true;
+  var DARK_COLOR  = '#ffffff';
+  var LIGHT_COLOR = '#8c1522';
+  var EXPIRES     = new Date('2027-01-10T00:00:00');
+
+  if (!SHOW_SANTA) return;
+  if (new Date() >= EXPIRES) return;
+  if (/[?&](?:santa|xmas)=off/.test(location.search)) return;
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if (document.getElementById('santa-run')) return;
+
+  function isDark() {
+    var de = document.documentElement, b = document.body;
     if (de.getAttribute('data-theme') === 'dark') return true;
-    if (de.classList.contains('dark') || de.classList.contains('theme-dark')) return true;
-    if (document.body && document.body.classList.contains('dark')) return true;
+    if (de.classList.contains('dark')) return true;
+    if (b && b.classList.contains('dark')) return true;
     return false;
   }
 
-  // tapered leg: thick at the hip, thin at the hoof (points + widths -> filled outline)
   function taper(pts, ws) {
     var L = [], R = [], i, n = pts.length;
     for (i = 0; i < n; i++) {
@@ -227,31 +239,31 @@
     return '<path stroke-linejoin="round" stroke-width="1" d="M' + L.join('L') + 'L' + R.reverse().join('L') + 'Z"/>';
   }
 
-  var SANTA_LEGS =
+  var LEGS =
     taper([[36, 42], [23, 51], [9, 54], [3, 52]], [10, 5.5, 3, 3]) +
     taper([[45, 46], [36, 59], [25, 66], [21, 67]], [9, 5, 3, 3]) +
     taper([[68, 44], [84, 56], [97, 60], [101, 63]], [7, 4.4, 3, 3]) +
     taper([[74, 41], [92, 49], [108, 49], [113, 52]], [8, 4.6, 3, 3]);
 
-  var SANTA_BODY =
+  var BODY =
     '<path d="M28 36C30 28 44 26 58 28C68 29 76 30 82 33C86 36 86 42 80 46C70 50 52 50 40 48C30 46 24 42 28 36Z"/>' +
     '<path d="M72 30C80 24 88 16 94 8L104 12C100 22 94 32 86 42C82 44 76 42 72 38Z"/>' +
     '<path d="M93 6C98 2 106 4 112 10L118 15C119 18 116 19 113 18L106 16C100 17 95 14 93 10Z"/>' +
     '<path d="M96 5L90 -2L101 3Z"/>' +
     '<path d="M29 33C24 28 20 29 21 32C22 36 26 38 29 38Z"/>';
 
-  var SANTA_ANTLERS =
+  var ANTLERS =
     '<path stroke-width="2.4" d="M100 4C97 -8 90 -15 80 -17M96 -4L99 -14M90 -11L90 -20M84 -15L78 -22"/>' +
     '<path stroke-width="2" d="M103 5C102 -6 98 -14 92 -19M100 -4L106 -12"/>';
 
-  function santaTeam(tx, ty) {
-    return '<g transform="translate(' + tx + ',' + ty + ')"><g class="dbob">' + SANTA_BODY + SANTA_LEGS +
-      '<g fill="none" stroke="' + SANTA.color + '" stroke-linecap="round" stroke-linejoin="round">' +
-      '<g transform="translate(100,4) scale(1.3) translate(-100,-4)">' + SANTA_ANTLERS + '</g>' +
+  function team(tx, ty) {
+    return '<g transform="translate(' + tx + ',' + ty + ')"><g class="dbob">' + BODY + LEGS +
+      '<g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">' +
+      '<g transform="translate(100,4) scale(1.3) translate(-100,-4)">' + ANTLERS + '</g>' +
       '</g></g></g>';
   }
 
-  var SANTA_SLEIGH =
+  var SLEIGH =
     '<g transform="translate(0,10)">' +
       '<path d="M22 82C12 62 24 44 42 46C54 48 56 66 54 82Z"/>' +
       '<path d="M30 48L34 38L41 48Z"/><path d="M28 40L40 32L48 40L36 48Z"/>' +
@@ -264,23 +276,19 @@
       '<path d="M65 33L92 30L93 37L66 40Z"/>' +
       '<circle cx="116" cy="51" r="4.5"/>' +
       '<path d="M14 54C12 74 22 92 46 96L126 96C146 94 156 80 154 64C153 58 146 57 145 62C146 70 140 78 128 80L60 80C42 78 32 68 34 54Z"/>' +
-      '<g fill="none" stroke="' + SANTA.color + '" stroke-linecap="round" stroke-linejoin="round">' +
+      '<g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">' +
         '<path stroke-width="7" d="M90 60L112 52"/>' +
         '<path stroke-width="4" d="M6 104C4 114 22 116 40 116L122 116C150 116 164 106 166 90C167 82 158 80 156 86M44 116L46 96M110 116L112 96"/>' +
       '</g>' +
     '</g>';
 
-  var SANTA = {
-    color: 'currentColor',
-    svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 580 130" width="100%" height="100%" ' +
-         'fill="currentColor" style="overflow:visible">' +
-         santaTeam(200, 28) + santaTeam(320, 24) + santaTeam(440, 26) +
-         '<path fill="none" stroke="currentColor" stroke-width="1.5" d="M116 61Q200 84 278 72Q340 66 398 68Q460 66 518 70"/>' +
-         SANTA_SLEIGH + '</svg>'
-  };
+  var SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 580 130" width="100%" height="100%" ' +
+    'fill="currentColor" style="overflow:visible">' +
+    team(200, 28) + team(320, 24) + team(440, 26) +
+    '<path fill="none" stroke="currentColor" stroke-width="1.5" d="M116 61Q200 84 278 72Q340 66 398 68Q460 66 518 70"/>' +
+    SLEIGH + '</svg>';
 
-  function startSanta() {
-    if (document.getElementById('santa-run')) return;
+  function start() {
     var small = window.innerWidth < 600;
     var W = small ? 220 : 360, H = W * 130 / 580;
 
@@ -290,19 +298,25 @@
     el.style.cssText = 'position:fixed;left:0;top:0;z-index:2147483000;pointer-events:none;' +
       'will-change:transform;opacity:.97;width:' + W + 'px;height:' + H + 'px;' +
       'transform:translate(-' + (W + 50) + 'px,0)';
-    el.innerHTML = SANTA.svg;
-    document.body.appendChild(el);
-    if (!el.animate) return;
+    el.innerHTML = SVG;
 
-    // gentle bobbing of the reindeer (legs stay still)
+    function paint() {
+      var dark = isDark();
+      el.style.color = dark ? DARK_COLOR : LIGHT_COLOR;
+      el.style.filter = dark
+        ? 'drop-shadow(0 0 1.5px rgba(30,15,50,.85)) drop-shadow(0 3px 6px rgba(0,0,0,.3))'
+        : 'drop-shadow(0 3px 5px rgba(60,10,20,.25))';
+    }
+    paint();
+    document.body.appendChild(el);
+
     Array.prototype.forEach.call(el.querySelectorAll('.dbob'), function (g, i) {
-      g.animate(
+      if (g.animate) g.animate(
         [{ transform: 'translateY(0)' }, { transform: 'translateY(-5px)' }, { transform: 'translateY(0)' }],
         { duration: 420, iterations: Infinity, delay: -i * 110, easing: 'ease-in-out' }
       );
     });
 
-    // flight path: low on the left, up high in the middle, back down on the right
     function pos(p, vw, vh) {
       return {
         x: -W + p * (vw + 2 * W),
@@ -312,7 +326,10 @@
     function frames(vw, vh) {
       var out = [], n = 90;
       for (var i = 0; i <= n; i++) {
-        var p = i / n, a = pos(Math.max(0, p - .006), vw, vh), b = pos(Math.min(1, p + .006), vw, vh), c = pos(p, vw, vh);
+        var p = i / n,
+            a = pos(Math.max(0, p - .006), vw, vh),
+            b = pos(Math.min(1, p + .006), vw, vh),
+            c = pos(p, vw, vh);
         var ang = Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI * 0.85;
         out.push({ transform: 'translate(' + c.x + 'px,' + c.y + 'px) rotate(' + ang + 'deg)' });
       }
@@ -329,39 +346,47 @@
         'left:' + (r.left + r.width * 0.03 + Math.random() * 24) + 'px;' +
         'top:' + (r.top + r.height * (0.4 + Math.random() * 0.55)) + 'px';
       document.body.appendChild(s);
-      s.animate(
-        [{ opacity: 1, transform: 'translate(0,0) scale(1)' },
-         { opacity: 0, transform: 'translate(' + (-10 - Math.random() * 25) + 'px,' + (10 + Math.random() * 30) + 'px) scale(.3)' }],
-        { duration: 1100 + Math.random() * 600, easing: 'ease-out' }
-      ).onfinish = function () { s.remove(); };
+      if (s.animate) {
+        s.animate(
+          [{ opacity: 1, transform: 'translate(0,0) scale(1)' },
+           { opacity: 0, transform: 'translate(' + (-10 - Math.random() * 25) + 'px,' + (10 + Math.random() * 30) + 'px) scale(.3)' }],
+          { duration: 1100 + Math.random() * 600, easing: 'ease-out' }
+        ).onfinish = function () { s.remove(); };
+      } else { s.remove(); }
     }
 
-    function paint() {
-      var dark = santaIsDark();
-      el.style.color = dark ? SANTA_DARK : SANTA_LIGHT;
-      el.style.filter = dark || SANTA_LIGHT === '#ffffff'
-        ? 'drop-shadow(0 0 1.5px rgba(30,15,50,.85)) drop-shadow(0 3px 6px rgba(0,0,0,.3))'
-        : 'drop-shadow(0 3px 5px rgba(60,10,20,.25))';
+    function run() {
+      paint();
+      if (el.animate) {
+        var a = el.animate(frames(window.innerWidth, window.innerHeight),
+          { duration: small ? 9000 : 12000, easing: 'linear' });
+        var t = setInterval(sparkle, small ? 130 : 70);
+        a.onfinish = function () { clearInterval(t); setTimeout(run, 5000); };
+      } else {
+        var dur = small ? 9000 : 12000, t0 = null;
+        var t = setInterval(sparkle, small ? 130 : 70);
+        (function step(ts) {
+          if (t0 === null) t0 = ts;
+          var p = ((ts - t0) % dur) / dur;
+          var c = pos(p, window.innerWidth, window.innerHeight);
+          var a2 = pos(Math.max(0, p - 0.006), window.innerWidth, window.innerHeight);
+          var b2 = pos(Math.min(1, p + 0.006), window.innerWidth, window.innerHeight);
+          var ang = Math.atan2(b2.y - a2.y, b2.x - a2.x) * 180 / Math.PI * 0.85;
+          el.style.transform = 'translate(' + c.x + 'px,' + c.y + 'px) rotate(' + ang + 'deg)';
+          if (p < 0.999) requestAnimationFrame(step);
+          else { clearInterval(t); setTimeout(run, 5000); }
+        })(performance.now());
+      }
     }
 
-    // keep the silhouette colour in sync if the visitor flips the theme mid-flight
     var mo = new MutationObserver(paint);
     mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'class'] });
     if (document.body) mo.observe(document.body, { attributes: true, attributeFilter: ['class'] });
 
-    function run() {
-      paint();
-      var a = el.animate(frames(window.innerWidth, window.innerHeight),
-        { duration: small ? 9000 : 12000, easing: 'linear' });
-      var t = setInterval(sparkle, small ? 130 : 70);
-      a.onfinish = function () { clearInterval(t); setTimeout(run, 5000); };
-    }
     setTimeout(run, 1200);
   }
 
-  if (SHOW_SANTA && !reduceMotion && !/[?&]santa=off/.test(location.search)) {
-    if (document.body) startSanta();
-    else document.addEventListener('DOMContentLoaded', startSanta);
-  }
-  // ===== end Santa fly-by =====
+  if (document.body) start();
+  else document.addEventListener('DOMContentLoaded', start);
 })();
+// ===== end Santa fly-by =====
