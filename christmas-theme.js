@@ -203,3 +203,48 @@
   });
   init(); tick();
 })();
+// ===== Christmas Santa (temporary, Dec 2026) =====
+(function () {
+  const SHOW_SANTA = true; // set to false (or delete this block) in January
+  if (!SHOW_SANTA) return;
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+  function startSanta() {
+    if (document.getElementById('santa-run')) return;
+
+    const style = document.createElement('style');
+    style.textContent = `
+      #santa-run {
+        position: fixed; bottom: 12px; left: 0;
+        z-index: 9999; pointer-events: none;
+        font-size: 42px; white-space: nowrap;
+        transform: translateX(100vw);
+        animation: santa-across 18s linear infinite;
+        animation-delay: 2s;
+      }
+      #santa-run .team { display: inline-block; animation: santa-bob .45s ease-in-out infinite; }
+      #santa-run .rig  { position: relative; display: inline-block; }
+      #santa-run .rig .santa { position: absolute; font-size: .6em; left: .25em; top: -.35em; }
+      @keyframes santa-across {
+        from { transform: translateX(100vw); }
+        to   { transform: translateX(-100%); }
+      }
+      @keyframes santa-bob {
+        0%, 100% { transform: translateY(0); }
+        50%      { transform: translateY(-8px); }
+      }
+      @media (max-width: 600px) { #santa-run { font-size: 30px; bottom: 8px; } }
+    `;
+    document.head.appendChild(style);
+
+    const santa = document.createElement('div');
+    santa.id = 'santa-run';
+    santa.setAttribute('aria-hidden', 'true');
+    santa.innerHTML = '<span class="team">🦌🦌<span class="rig"><span class="santa">🎅</span>🛷</span></span>';
+    document.body.appendChild(santa);
+  }
+
+  if (document.body) startSanta();
+  else document.addEventListener('DOMContentLoaded', startSanta);
+})();
+// ===== end Christmas Santa =====
