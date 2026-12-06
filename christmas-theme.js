@@ -206,81 +206,106 @@
 // ===== Christmas Santa (temporary, Dec 2026) =====
 (function () {
   var SHOW_SANTA = true;        // set to false (or delete this block) in January
-  var COLOR = '#ffffff';        // silhouette colour
+  var DARK_THEME_COLOR  = '#ffffff';   // silhouette colour on the dark theme
+  var LIGHT_THEME_COLOR = '#8c1522';   // silhouette colour on the light theme (use '#ffffff' for white everywhere)
+  var COLOR = 'currentColor';
   if (!SHOW_SANTA) return;
   if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
-  var deer =
-    '<path d="M10 30Q8 22 20 20L44 20Q53 20 55 26L55 32Q53 38 44 38L18 38Q10 38 10 30Z"/>' +
-    '<path d="M46 22L56 9L63 12L55 28Z"/>' +
-    '<path d="M56 9L65 6L73 12L72 15L65 14L59 15Z"/>' +
-    '<path d="M59 8L58 2L63 6Z"/>' +
-    '<path d="M10 25L4 21L8 29Z"/>' +
-    '<g fill="none" stroke="' + COLOR + '" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">' +
-      '<path d="M49 33L65 41L73 38"/><path d="M44 35L57 46L65 45"/>' +
-      '<path d="M16 33L3 43L-2 40"/><path d="M21 36L9 48L3 47"/>' +
-      '<path d="M61 8Q59 0 52 -2M58 3Q54 2 51 6M64 7Q65 -1 71 -4M67 3Q70 2 72 4" stroke-width="1.8"/>' +
-    '</g>';
+  function leg(a, b, c) {
+    return '<path stroke-width="5" d="M' + a + 'L' + b + '"/><path stroke-width="3.2" d="M' + b + 'L' + c + '"/>';
+  }
+  var poseA = leg('76 44', '92 54', '110 50') + leg('70 46', '84 62', '92 74') +
+              leg('34 44', '20 56', '2 56') + leg('40 46', '28 62', '22 76');
+  var poseB = leg('76 44', '96 48', '116 40') + leg('70 46', '88 56', '100 50') +
+              leg('34 44', '46 62', '38 74') + leg('40 46', '56 60', '50 72');
+
+  var deerBody =
+    '<path d="M28 36C30 28 44 26 58 28C68 29 76 30 82 33C86 36 86 42 80 46C70 50 52 50 40 48C30 46 24 42 28 36Z"/>' +
+    '<path d="M72 30C80 24 88 16 94 8L104 12C100 22 94 32 86 42C82 44 76 42 72 38Z"/>' +
+    '<path d="M93 6C98 2 106 4 112 10L118 15C119 18 116 19 113 18L106 16C100 17 95 14 93 10Z"/>' +
+    '<path d="M96 5L90 -2L101 3Z"/>' +
+    '<path d="M28 34L19 27L27 39Z"/>';
+  var antlers =
+    '<path stroke-width="2.4" d="M100 4C97 -8 90 -15 80 -17M96 -4L99 -14M90 -11L90 -20M84 -15L78 -22"/>' +
+    '<path stroke-width="2" d="M103 5C102 -6 98 -14 92 -19M100 -4L106 -12"/>';
 
   function team(tx, ty) {
-    return '<g transform="translate(' + tx + ',' + ty + ')"><g class="dbob">' + deer + '</g></g>';
+    return '<g transform="translate(' + tx + ',' + ty + ')"><g class="dbob">' + deerBody +
+      '<g fill="none" stroke="' + COLOR + '" stroke-linecap="round" stroke-linejoin="round">' +
+      '<g transform="translate(100,4) scale(1.3) translate(-100,-4)">' + antlers + '</g>' +
+      '<g class="la">' + poseA + '</g><g class="lb" style="opacity:0">' + poseB + '</g></g></g></g>';
   }
 
   var sleigh =
-    '<g transform="translate(0,6)">' +
-      '<path d="M16 90Q10 66 26 58Q38 56 44 66L46 90Z"/><path d="M24 58L28 51L33 58Z"/>' +        // gift sack
-      '<path d="M44 90Q42 68 56 62Q70 60 76 70L80 90Z"/>' +                                       // Santa body
-      '<circle cx="62" cy="52" r="7.5"/>' +                                                       // head
-      '<path d="M64 54Q74 56 70 66Q64 68 60 60Z"/>' +                                             // beard
-      '<path d="M55 49L68 46Q68 36 59 34Q50 32 38 42Q51 38 55 49Z"/><circle cx="37" cy="42" r="3.6"/>' + // hat
-      '<path d="M12 64L24 64Q26 84 44 90L122 90Q134 86 136 72L144 68Q142 94 124 98L32 98Q14 94 12 64Z"/>' + // sleigh
+    '<g transform="translate(0,10)">' +
+      '<path d="M22 82C12 62 24 44 42 46C54 48 56 66 54 82Z"/>' +
+      '<path d="M30 48L34 38L41 48Z"/><path d="M28 40L40 32L48 40L36 48Z"/>' +
+      '<path d="M52 84C48 62 60 50 76 50C92 50 100 62 98 84Z"/>' +
+      '<circle cx="78" cy="38" r="10"/>' +
+      '<path d="M88 35L95 40L88 43Z"/>' +
+      '<path d="M76 40C72 54 80 66 92 60C98 54 96 44 90 40Z"/>' +
+      '<path d="M67 35C64 24 66 14 74 10C82 6 90 12 91 22L90 33Z"/>' +
+      '<path d="M74 10C62 8 48 12 40 22C46 20 56 20 66 26Z"/><circle cx="39" cy="22" r="5"/>' +
+      '<path d="M65 33L92 30L93 37L66 40Z"/>' +
+      '<circle cx="116" cy="51" r="4.5"/>' +
+      '<path d="M14 54C12 74 22 92 46 96L126 96C146 94 156 80 154 64C153 58 146 57 145 62C146 70 140 78 128 80L60 80C42 78 32 68 34 54Z"/>' +
       '<g fill="none" stroke="' + COLOR + '" stroke-linecap="round" stroke-linejoin="round">' +
-        '<path d="M70 70L92 76" stroke-width="5"/>' +                                             // arm
-        '<path d="M4 94Q2 108 20 110L118 110Q138 108 142 90Q144 80 134 82M30 110L32 96M96 110L97 96" stroke-width="3.2"/>' + // runners
-        '<path d="M92 76L220 40L300 48L380 40" stroke-width="1.3"/>' +                            // reins
+        '<path stroke-width="7" d="M90 60L112 52"/>' +
+        '<path stroke-width="4" d="M6 104C4 114 22 116 40 116L122 116C150 116 164 106 166 90C167 82 158 80 156 86M44 116L46 96M110 116L112 96"/>' +
       '</g>' +
     '</g>';
 
-  var SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 120" width="100%" height="100%" ' +
+  var SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 580 130" width="100%" height="100%" ' +
     'fill="' + COLOR + '" style="overflow:visible">' +
-    team(170, 10) + team(250, 18) + team(330, 10) + sleigh + '</svg>';
+    team(200, 28) + team(320, 24) + team(440, 26) +
+    '<path fill="none" stroke="' + COLOR + '" stroke-width="1.5" d="M116 61Q200 84 278 72Q340 66 398 68Q460 66 518 70"/>' +
+    sleigh + '</svg>';
 
   function startSanta() {
     if (document.getElementById('santa-run')) return;
     var small = window.innerWidth < 600;
-    var W = small ? 220 : 360, H = W * 120 / 420;
+    var W = small ? 300 : 520, H = W * 130 / 580;
 
     var el = document.createElement('div');
     el.id = 'santa-run';
     el.setAttribute('aria-hidden', 'true');
     el.style.cssText = 'position:fixed;left:0;top:0;z-index:2147483000;pointer-events:none;' +
-      'will-change:transform;opacity:.96;width:' + W + 'px;height:' + H + 'px;' +
-      'transform:translate(-' + (W + 50) + 'px,0);' +
-      'filter:drop-shadow(0 0 1.5px rgba(30,15,50,.85)) drop-shadow(0 3px 6px rgba(0,0,0,.3))';
+      'will-change:transform;opacity:.97;width:' + W + 'px;height:' + H + 'px;' +
+      'transform:translate(-' + (W + 50) + 'px,0)';
     el.innerHTML = SVG;
     document.body.appendChild(el);
     if (!el.animate) return;
 
-    // reindeer gallop bob
+    // gallop: reindeer bob and swap leg poses
+    function swap(g, inverse, i) {
+      var on = inverse ? 0 : 1, off = inverse ? 1 : 0;
+      g.animate([
+        { opacity: on, offset: 0 }, { opacity: on, offset: .499 },
+        { opacity: off, offset: .5 }, { opacity: off, offset: .999 }, { opacity: on, offset: 1 }
+      ], { duration: 420, iterations: Infinity, delay: -i * 110 });
+    }
     Array.prototype.forEach.call(el.querySelectorAll('.dbob'), function (g, i) {
       g.animate(
-        [{ transform: 'translateY(0)' }, { transform: 'translateY(-4px)' }, { transform: 'translateY(0)' }],
-        { duration: 520, iterations: Infinity, delay: -i * 170, easing: 'ease-in-out' }
+        [{ transform: 'translateY(0)' }, { transform: 'translateY(-5px)' }, { transform: 'translateY(0)' }],
+        { duration: 420, iterations: Infinity, delay: -i * 110, easing: 'ease-in-out' }
       );
+      swap(g.querySelector('.la'), false, i);
+      swap(g.querySelector('.lb'), true, i);
     });
 
+    // flight path across the whole screen: low on the left, high in the middle, back down on the right
     function pos(p, vw, vh) {
-      var amp = Math.min(70, vh * 0.1), base = vh * (small ? 0.16 : 0.2);
       return {
         x: -W + p * (vw + 2 * W),
-        y: base - amp * Math.sin(p * Math.PI) + 8 * Math.sin(p * Math.PI * 6)
+        y: vh * (0.5 - 0.42 * Math.sin(Math.PI * p)) + 12 * Math.sin(Math.PI * p * 7)
       };
     }
     function frames(vw, vh) {
-      var out = [], n = 80;
+      var out = [], n = 90;
       for (var i = 0; i <= n; i++) {
         var p = i / n, a = pos(Math.max(0, p - .006), vw, vh), b = pos(Math.min(1, p + .006), vw, vh), c = pos(p, vw, vh);
-        var ang = Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI * 0.8;
+        var ang = Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI * 0.85;
         out.push({ transform: 'translate(' + c.x + 'px,' + c.y + 'px) rotate(' + ang + 'deg)' });
       }
       return out;
@@ -291,10 +316,10 @@
       if (r.right < 0 || r.left > window.innerWidth) return;
       var s = document.createElement('div'), z = 2 + Math.random() * 3;
       s.style.cssText = 'position:fixed;pointer-events:none;border-radius:50%;z-index:2147482999;' +
-        'width:' + z + 'px;height:' + z + 'px;background:' + COLOR + ';' +
-        'box-shadow:0 0 6px 1px rgba(255,255,255,.9),0 0 2px rgba(30,15,50,.6);' +
-        'left:' + (r.left + r.width * 0.04 + Math.random() * 24) + 'px;' +
-        'top:' + (r.top + r.height * (0.35 + Math.random() * 0.55)) + 'px';
+        'width:' + z + 'px;height:' + z + 'px;background:' + el.style.color + ';' +
+        'box-shadow:0 0 6px 1px ' + el.style.color + ';' +
+        'left:' + (r.left + r.width * 0.03 + Math.random() * 24) + 'px;' +
+        'top:' + (r.top + r.height * (0.4 + Math.random() * 0.55)) + 'px';
       document.body.appendChild(s);
       s.animate(
         [{ opacity: 1, transform: 'translate(0,0) scale(1)' },
@@ -303,11 +328,21 @@
       ).onfinish = function () { s.remove(); };
     }
 
+    function theme() {
+      var dark = document.documentElement.getAttribute('data-theme') === 'dark';
+      el.style.color = dark ? DARK_THEME_COLOR : LIGHT_THEME_COLOR;
+      el.style.filter = dark || LIGHT_THEME_COLOR === '#ffffff'
+        ? 'drop-shadow(0 0 1.5px rgba(30,15,50,.85)) drop-shadow(0 3px 6px rgba(0,0,0,.3))'
+        : 'drop-shadow(0 3px 5px rgba(60,10,20,.25))';
+      return el.style.color;
+    }
+
     function run() {
+      theme();
       var a = el.animate(frames(window.innerWidth, window.innerHeight),
-        { duration: small ? 11000 : 15000, easing: 'linear' });
-      var t = setInterval(sparkle, small ? 140 : 80);
-      a.onfinish = function () { clearInterval(t); setTimeout(run, 7000); };
+        { duration: small ? 9000 : 12000, easing: 'linear' });
+      var t = setInterval(sparkle, small ? 130 : 70);
+      a.onfinish = function () { clearInterval(t); setTimeout(run, 5000); };
     }
     setTimeout(run, 1200);
   }
