@@ -205,45 +205,111 @@
 })();
 // ===== Christmas Santa (temporary, Dec 2026) =====
 (function () {
-  var SHOW_SANTA = true; // set to false (or delete this block) in January
+  var SHOW_SANTA = true;        // set to false (or delete this block) in January
+  var COLOR = '#ffffff';        // silhouette colour
   if (!SHOW_SANTA) return;
   if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+  var deer =
+    '<path d="M10 30Q8 22 20 20L44 20Q53 20 55 26L55 32Q53 38 44 38L18 38Q10 38 10 30Z"/>' +
+    '<path d="M46 22L56 9L63 12L55 28Z"/>' +
+    '<path d="M56 9L65 6L73 12L72 15L65 14L59 15Z"/>' +
+    '<path d="M59 8L58 2L63 6Z"/>' +
+    '<path d="M10 25L4 21L8 29Z"/>' +
+    '<g fill="none" stroke="' + COLOR + '" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">' +
+      '<path d="M49 33L65 41L73 38"/><path d="M44 35L57 46L65 45"/>' +
+      '<path d="M16 33L3 43L-2 40"/><path d="M21 36L9 48L3 47"/>' +
+      '<path d="M61 8Q59 0 52 -2M58 3Q54 2 51 6M64 7Q65 -1 71 -4M67 3Q70 2 72 4" stroke-width="1.8"/>' +
+    '</g>';
+
+  function team(tx, ty) {
+    return '<g transform="translate(' + tx + ',' + ty + ')"><g class="dbob">' + deer + '</g></g>';
+  }
+
+  var sleigh =
+    '<g transform="translate(0,6)">' +
+      '<path d="M16 90Q10 66 26 58Q38 56 44 66L46 90Z"/><path d="M24 58L28 51L33 58Z"/>' +        // gift sack
+      '<path d="M44 90Q42 68 56 62Q70 60 76 70L80 90Z"/>' +                                       // Santa body
+      '<circle cx="62" cy="52" r="7.5"/>' +                                                       // head
+      '<path d="M64 54Q74 56 70 66Q64 68 60 60Z"/>' +                                             // beard
+      '<path d="M55 49L68 46Q68 36 59 34Q50 32 38 42Q51 38 55 49Z"/><circle cx="37" cy="42" r="3.6"/>' + // hat
+      '<path d="M12 64L24 64Q26 84 44 90L122 90Q134 86 136 72L144 68Q142 94 124 98L32 98Q14 94 12 64Z"/>' + // sleigh
+      '<g fill="none" stroke="' + COLOR + '" stroke-linecap="round" stroke-linejoin="round">' +
+        '<path d="M70 70L92 76" stroke-width="5"/>' +                                             // arm
+        '<path d="M4 94Q2 108 20 110L118 110Q138 108 142 90Q144 80 134 82M30 110L32 96M96 110L97 96" stroke-width="3.2"/>' + // runners
+        '<path d="M92 76L220 40L300 48L380 40" stroke-width="1.3"/>' +                            // reins
+      '</g>' +
+    '</g>';
+
+  var SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 120" width="100%" height="100%" ' +
+    'fill="' + COLOR + '" style="overflow:visible">' +
+    team(170, 10) + team(250, 18) + team(330, 10) + sleigh + '</svg>';
 
   function startSanta() {
     if (document.getElementById('santa-run')) return;
     var small = window.innerWidth < 600;
+    var W = small ? 220 : 360, H = W * 120 / 420;
 
     var el = document.createElement('div');
     el.id = 'santa-run';
     el.setAttribute('aria-hidden', 'true');
-    el.style.cssText =
-      'position:fixed;left:0;bottom:' + (small ? 8 : 12) + 'px;z-index:2147483000;' +
-      'pointer-events:none;white-space:nowrap;line-height:1;will-change:transform;' +
-      'font-size:' + (small ? 30 : 42) + 'px;transform:translateX(100vw)';
-    el.innerHTML =
-      '<span id="santa-team" style="display:inline-block">🦌🦌' +
-      '<span style="position:relative;display:inline-block">' +
-      '<span style="position:absolute;font-size:.6em;left:.25em;top:-.35em">🎅</span>🛷</span></span>';
+    el.style.cssText = 'position:fixed;left:0;top:0;z-index:2147483000;pointer-events:none;' +
+      'will-change:transform;opacity:.96;width:' + W + 'px;height:' + H + 'px;' +
+      'transform:translate(-' + (W + 50) + 'px,0);' +
+      'filter:drop-shadow(0 0 1.5px rgba(30,15,50,.85)) drop-shadow(0 3px 6px rgba(0,0,0,.3))';
+    el.innerHTML = SVG;
     document.body.appendChild(el);
-
     if (!el.animate) return;
 
-    // running bounce
-    document.getElementById('santa-team').animate(
-      [{ transform: 'translateY(0)' }, { transform: 'translateY(-8px)' }, { transform: 'translateY(0)' }],
-      { duration: 450, iterations: Infinity, easing: 'ease-in-out' }
-    );
-
-    // run across the screen, rest 4 seconds, repeat
-    function run() {
-      var w = el.offsetWidth || 200;
-      var a = el.animate(
-        [{ transform: 'translateX(' + window.innerWidth + 'px)' }, { transform: 'translateX(-' + w + 'px)' }],
-        { duration: 18000, easing: 'linear' }
+    // reindeer gallop bob
+    Array.prototype.forEach.call(el.querySelectorAll('.dbob'), function (g, i) {
+      g.animate(
+        [{ transform: 'translateY(0)' }, { transform: 'translateY(-4px)' }, { transform: 'translateY(0)' }],
+        { duration: 520, iterations: Infinity, delay: -i * 170, easing: 'ease-in-out' }
       );
-      a.onfinish = function () { setTimeout(run, 4000); };
+    });
+
+    function pos(p, vw, vh) {
+      var amp = Math.min(70, vh * 0.1), base = vh * (small ? 0.16 : 0.2);
+      return {
+        x: -W + p * (vw + 2 * W),
+        y: base - amp * Math.sin(p * Math.PI) + 8 * Math.sin(p * Math.PI * 6)
+      };
     }
-    setTimeout(run, 1000);
+    function frames(vw, vh) {
+      var out = [], n = 80;
+      for (var i = 0; i <= n; i++) {
+        var p = i / n, a = pos(Math.max(0, p - .006), vw, vh), b = pos(Math.min(1, p + .006), vw, vh), c = pos(p, vw, vh);
+        var ang = Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI * 0.8;
+        out.push({ transform: 'translate(' + c.x + 'px,' + c.y + 'px) rotate(' + ang + 'deg)' });
+      }
+      return out;
+    }
+
+    function sparkle() {
+      var r = el.getBoundingClientRect();
+      if (r.right < 0 || r.left > window.innerWidth) return;
+      var s = document.createElement('div'), z = 2 + Math.random() * 3;
+      s.style.cssText = 'position:fixed;pointer-events:none;border-radius:50%;z-index:2147482999;' +
+        'width:' + z + 'px;height:' + z + 'px;background:' + COLOR + ';' +
+        'box-shadow:0 0 6px 1px rgba(255,255,255,.9),0 0 2px rgba(30,15,50,.6);' +
+        'left:' + (r.left + r.width * 0.04 + Math.random() * 24) + 'px;' +
+        'top:' + (r.top + r.height * (0.35 + Math.random() * 0.55)) + 'px';
+      document.body.appendChild(s);
+      s.animate(
+        [{ opacity: 1, transform: 'translate(0,0) scale(1)' },
+         { opacity: 0, transform: 'translate(' + (-10 - Math.random() * 25) + 'px,' + (10 + Math.random() * 30) + 'px) scale(.3)' }],
+        { duration: 1100 + Math.random() * 600, easing: 'ease-out' }
+      ).onfinish = function () { s.remove(); };
+    }
+
+    function run() {
+      var a = el.animate(frames(window.innerWidth, window.innerHeight),
+        { duration: small ? 11000 : 15000, easing: 'linear' });
+      var t = setInterval(sparkle, small ? 140 : 80);
+      a.onfinish = function () { clearInterval(t); setTimeout(run, 7000); };
+    }
+    setTimeout(run, 1200);
   }
 
   if (document.body) startSanta();
