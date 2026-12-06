@@ -67,7 +67,7 @@ body.yt-locked{overflow:hidden}
       modal.classList.remove('open');
       document.body.classList.remove('yt-locked');
       const f = modal.querySelector('.yt-frame');
-      if (f) f.innerHTML = '';
+      if (f) f.innerHTML = ''; 
     }
     function open(id, title) {
       const vid = String(id || '').trim();
