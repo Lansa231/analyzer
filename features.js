@@ -5,7 +5,7 @@
   'use strict'; 
   if (window.__featuresLoaded) return;
   window.__featuresLoaded = true;
-
+ 
   /* ---------- helpers ---------- */
   const $ = id => document.getElementById(id);
   const safe = (name, fn) => { try { fn(); } catch (e) { console.error('[features] ' + name + ' failed:', e); } };
