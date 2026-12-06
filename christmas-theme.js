@@ -213,27 +213,39 @@
   if (!SHOW_SANTA) return;
   if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
-  function leg(a, b, c) {
-    return '<path stroke-width="5" d="M' + a + 'L' + b + '"/><path stroke-width="3.2" d="M' + b + 'L' + c + '"/>';
+  // tapered leg: thick at the hip, thin at the hoof (points + widths -> filled outline)
+  function taper(pts, ws) {
+    var L = [], R = [], i, n = pts.length;
+    for (i = 0; i < n; i++) {
+      var p = pts[Math.max(0, i - 1)], q = pts[Math.min(n - 1, i + 1)];
+      var dx = q[0] - p[0], dy = q[1] - p[1], d = Math.sqrt(dx * dx + dy * dy) || 1;
+      var nx = -dy / d, ny = dx / d, h = ws[i] / 2;
+      L.push((pts[i][0] + nx * h).toFixed(1) + ' ' + (pts[i][1] + ny * h).toFixed(1));
+      R.push((pts[i][0] - nx * h).toFixed(1) + ' ' + (pts[i][1] - ny * h).toFixed(1));
+    }
+    return '<path stroke-linejoin="round" stroke-width="1" d="M' + L.join('L') + 'L' + R.reverse().join('L') + 'Z"/>';
   }
-  var poseA = leg('76 44', '92 54', '110 50') + leg('70 46', '84 62', '92 74') +
-              leg('34 44', '20 56', '2 56') + leg('40 46', '28 62', '22 76');
+  var legs =
+    taper([[36, 42], [23, 51], [9, 54], [3, 52]], [10, 5.5, 3, 3]) +      // rear leg, stretched back
+    taper([[45, 46], [36, 59], [25, 66], [21, 67]], [9, 5, 3, 3]) +      // rear leg, hanging back
+    taper([[68, 44], [84, 56], [97, 60], [101, 63]], [7, 4.4, 3, 3]) +   // front leg, lower
+    taper([[74, 41], [92, 49], [108, 49], [113, 52]], [8, 4.6, 3, 3]);   // front leg, reaching forward
 
   var deerBody =
     '<path d="M28 36C30 28 44 26 58 28C68 29 76 30 82 33C86 36 86 42 80 46C70 50 52 50 40 48C30 46 24 42 28 36Z"/>' +
     '<path d="M72 30C80 24 88 16 94 8L104 12C100 22 94 32 86 42C82 44 76 42 72 38Z"/>' +
     '<path d="M93 6C98 2 106 4 112 10L118 15C119 18 116 19 113 18L106 16C100 17 95 14 93 10Z"/>' +
     '<path d="M96 5L90 -2L101 3Z"/>' +
-    '<path d="M28 34L19 27L27 39Z"/>';
+    '<path d="M29 33C24 28 20 29 21 32C22 36 26 38 29 38Z"/>';
   var antlers =
     '<path stroke-width="2.4" d="M100 4C97 -8 90 -15 80 -17M96 -4L99 -14M90 -11L90 -20M84 -15L78 -22"/>' +
     '<path stroke-width="2" d="M103 5C102 -6 98 -14 92 -19M100 -4L106 -12"/>';
 
   function team(tx, ty) {
-    return '<g transform="translate(' + tx + ',' + ty + ')"><g class="dbob">' + deerBody +
+    return '<g transform="translate(' + tx + ',' + ty + ')"><g class="dbob">' + deerBody + legs +
       '<g fill="none" stroke="' + COLOR + '" stroke-linecap="round" stroke-linejoin="round">' +
       '<g transform="translate(100,4) scale(1.3) translate(-100,-4)">' + antlers + '</g>' +
-      poseA + '</g></g></g>';
+      '</g></g></g>';
   }
 
   var sleigh =
