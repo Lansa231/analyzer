@@ -8,7 +8,7 @@
  *   • A few baubles hanging from the sticky header bar (visible on every page)
  *   • Soft snowfall (icy blue on light theme, white on dark)
  *   • Festive recolor of the whole site: PALETTE = 'red' or 'green' (RECOLOR = false keeps your blue)
- */
+ */ 
 (function () {
   // ===== SETTINGS =====
   var ENABLED = true;
