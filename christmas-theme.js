@@ -203,6 +203,7 @@
   });
   init(); tick();
 })();
+
 // ===== Christmas Santa (temporary, Dec 2026) =====
 (function () {
   var SHOW_SANTA = true;        // set to false (or delete this block) in January
@@ -217,8 +218,6 @@
   }
   var poseA = leg('76 44', '92 54', '110 50') + leg('70 46', '84 62', '92 74') +
               leg('34 44', '20 56', '2 56') + leg('40 46', '28 62', '22 76');
-  var poseB = leg('76 44', '96 48', '116 40') + leg('70 46', '88 56', '100 50') +
-              leg('34 44', '46 62', '38 74') + leg('40 46', '56 60', '50 72');
 
   var deerBody =
     '<path d="M28 36C30 28 44 26 58 28C68 29 76 30 82 33C86 36 86 42 80 46C70 50 52 50 40 48C30 46 24 42 28 36Z"/>' +
@@ -234,7 +233,7 @@
     return '<g transform="translate(' + tx + ',' + ty + ')"><g class="dbob">' + deerBody +
       '<g fill="none" stroke="' + COLOR + '" stroke-linecap="round" stroke-linejoin="round">' +
       '<g transform="translate(100,4) scale(1.3) translate(-100,-4)">' + antlers + '</g>' +
-      '<g class="la">' + poseA + '</g><g class="lb" style="opacity:0">' + poseB + '</g></g></g></g>';
+      poseA + '</g></g></g>';
   }
 
   var sleigh =
@@ -265,7 +264,7 @@
   function startSanta() {
     if (document.getElementById('santa-run')) return;
     var small = window.innerWidth < 600;
-    var W = small ? 300 : 520, H = W * 130 / 580;
+    var W = small ? 220 : 360, H = W * 130 / 580;
 
     var el = document.createElement('div');
     el.id = 'santa-run';
@@ -277,24 +276,15 @@
     document.body.appendChild(el);
     if (!el.animate) return;
 
-    // gallop: reindeer bob and swap leg poses
-    function swap(g, inverse, i) {
-      var on = inverse ? 0 : 1, off = inverse ? 1 : 0;
-      g.animate([
-        { opacity: on, offset: 0 }, { opacity: on, offset: .499 },
-        { opacity: off, offset: .5 }, { opacity: off, offset: .999 }, { opacity: on, offset: 1 }
-      ], { duration: 420, iterations: Infinity, delay: -i * 110 });
-    }
+    // gentle bobbing of the reindeer (legs stay still)
     Array.prototype.forEach.call(el.querySelectorAll('.dbob'), function (g, i) {
       g.animate(
         [{ transform: 'translateY(0)' }, { transform: 'translateY(-5px)' }, { transform: 'translateY(0)' }],
         { duration: 420, iterations: Infinity, delay: -i * 110, easing: 'ease-in-out' }
       );
-      swap(g.querySelector('.la'), false, i);
-      swap(g.querySelector('.lb'), true, i);
     });
 
-    // flight path across the whole screen: low on the left, high in the middle, back down on the right
+    // flight path across the whole screen: low on the left, up high in the middle, back down on the right
     function pos(p, vw, vh) {
       return {
         x: -W + p * (vw + 2 * W),
