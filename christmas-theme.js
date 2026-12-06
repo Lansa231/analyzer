@@ -227,7 +227,8 @@
     return false;
   }
 
-  function taper(pts, ws) {
+  // Returns only the `d` attribute of the tapered leg outline
+  function taperD(pts, ws) {
     var L = [], R = [], i, n = pts.length;
     for (i = 0; i < n; i++) {
       var p = pts[Math.max(0, i - 1)], q = pts[Math.min(n - 1, i + 1)];
@@ -236,14 +237,37 @@
       L.push((pts[i][0] + nx * h).toFixed(1) + ' ' + (pts[i][1] + ny * h).toFixed(1));
       R.push((pts[i][0] - nx * h).toFixed(1) + ' ' + (pts[i][1] - ny * h).toFixed(1));
     }
-    return '<path stroke-linejoin="round" stroke-width="1" d="M' + L.join('L') + 'L' + R.reverse().join('L') + 'Z"/>';
+    return 'M' + L.join('L') + 'L' + R.reverse().join('L') + 'Z';
   }
 
-  var LEGS =
-    taper([[36, 42], [23, 51], [9, 54], [3, 52]], [10, 5.5, 3, 3]) +
-    taper([[45, 46], [36, 59], [25, 66], [21, 67]], [9, 5, 3, 3]) +
-    taper([[68, 44], [84, 56], [97, 60], [101, 63]], [7, 4.4, 3, 3]) +
-    taper([[74, 41], [92, 49], [108, 49], [113, 52]], [8, 4.6, 3, 3]);
+  // One leg: tapered outline + SVG-native rotation around the hip/shoulder.
+  // `begin` accepts a negative value so a leg can start mid-cycle (that's
+  // how we get the alternate gallop phase without JS timing).
+  function leg(pts, ws, pivotX, pivotY, a1, a2, begin) {
+    var d = taperD(pts, ws);
+    return '<g>' +
+      '<animateTransform attributeName="transform" type="rotate" ' +
+        'values="' + a1 + ' ' + pivotX + ' ' + pivotY +
+              ';' + a2 + ' ' + pivotX + ' ' + pivotY +
+              ';' + a1 + ' ' + pivotX + ' ' + pivotY + '" ' +
+        'dur="0.55s" repeatCount="indefinite" begin="' + begin + '"/>' +
+      '<path d="' + d + '"/>' +
+    '</g>';
+  }
+
+  // Seven points per leg (was four) — the extra points smooth the taper
+  // and the last width is slightly wider than the ankle to read as a hoof.
+  var SANTA_LEGS =
+    // Rear pair — trailing back, pivot at hip
+    leg([[36,42],[30,45],[23,49],[16,52],[10,53],[6,53],[3,51]],
+        [10,8,6,4.5,3.5,3,3.5],  36, 42,  15, -20, '-0.10s') +
+    leg([[45,46],[40,52],[34,58],[28,62],[23,65],[20,67],[18,68]],
+        [9,7.5,6,4.5,3.5,3,3.5], 45, 46,  15, -20, '-0.375s') +
+    // Front pair — reaching forward, pivot at shoulder
+    leg([[68,44],[76,49],[84,54],[91,58],[96,60],[100,62],[104,64]],
+        [7,6,5,4,3.5,3,3.5],     68, 44, -15,  20, '0s') +
+    leg([[74,41],[84,45],[93,48],[100,50],[105,51],[110,52],[114,54]],
+        [8,6.5,5,4,3.5,3,3.5],   74, 41, -15,  20, '-0.275s');
 
   var BODY =
     '<path d="M28 36C30 28 44 26 58 28C68 29 76 30 82 33C86 36 86 42 80 46C70 50 52 50 40 48C30 46 24 42 28 36Z"/>' +
