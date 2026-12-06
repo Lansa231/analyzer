@@ -205,43 +205,45 @@
 })();
 // ===== Christmas Santa (temporary, Dec 2026) =====
 (function () {
-  const SHOW_SANTA = true; // set to false (or delete this block) in January
+  var SHOW_SANTA = true; // set to false (or delete this block) in January
   if (!SHOW_SANTA) return;
-  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
   function startSanta() {
     if (document.getElementById('santa-run')) return;
+    var small = window.innerWidth < 600;
 
-    const style = document.createElement('style');
-    style.textContent = `
-      #santa-run {
-        position: fixed; bottom: 12px; left: 0;
-        z-index: 9999; pointer-events: none;
-        font-size: 42px; white-space: nowrap;
-        transform: translateX(100vw);
-        animation: santa-across 18s linear infinite;
-        animation-delay: 2s;
-      }
-      #santa-run .team { display: inline-block; animation: santa-bob .45s ease-in-out infinite; }
-      #santa-run .rig  { position: relative; display: inline-block; }
-      #santa-run .rig .santa { position: absolute; font-size: .6em; left: .25em; top: -.35em; }
-      @keyframes santa-across {
-        from { transform: translateX(100vw); }
-        to   { transform: translateX(-100%); }
-      }
-      @keyframes santa-bob {
-        0%, 100% { transform: translateY(0); }
-        50%      { transform: translateY(-8px); }
-      }
-      @media (max-width: 600px) { #santa-run { font-size: 30px; bottom: 8px; } }
-    `;
-    document.head.appendChild(style);
+    var el = document.createElement('div');
+    el.id = 'santa-run';
+    el.setAttribute('aria-hidden', 'true');
+    el.style.cssText =
+      'position:fixed;left:0;bottom:' + (small ? 8 : 12) + 'px;z-index:2147483000;' +
+      'pointer-events:none;white-space:nowrap;line-height:1;will-change:transform;' +
+      'font-size:' + (small ? 30 : 42) + 'px;transform:translateX(100vw)';
+    el.innerHTML =
+      '<span id="santa-team" style="display:inline-block">🦌🦌' +
+      '<span style="position:relative;display:inline-block">' +
+      '<span style="position:absolute;font-size:.6em;left:.25em;top:-.35em">🎅</span>🛷</span></span>';
+    document.body.appendChild(el);
 
-    const santa = document.createElement('div');
-    santa.id = 'santa-run';
-    santa.setAttribute('aria-hidden', 'true');
-    santa.innerHTML = '<span class="team">🦌🦌<span class="rig"><span class="santa">🎅</span>🛷</span></span>';
-    document.body.appendChild(santa);
+    if (!el.animate) return;
+
+    // running bounce
+    document.getElementById('santa-team').animate(
+      [{ transform: 'translateY(0)' }, { transform: 'translateY(-8px)' }, { transform: 'translateY(0)' }],
+      { duration: 450, iterations: Infinity, easing: 'ease-in-out' }
+    );
+
+    // run across the screen, rest 4 seconds, repeat
+    function run() {
+      var w = el.offsetWidth || 200;
+      var a = el.animate(
+        [{ transform: 'translateX(' + window.innerWidth + 'px)' }, { transform: 'translateX(-' + w + 'px)' }],
+        { duration: 18000, easing: 'linear' }
+      );
+      a.onfinish = function () { setTimeout(run, 4000); };
+    }
+    setTimeout(run, 1000);
   }
 
   if (document.body) startSanta();
