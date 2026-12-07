@@ -3784,7 +3784,7 @@ async function studentEditCard(host,s,admin,onDone){
   const L=await getLists(), uid=admin?s.id:user.uid;
   const O=(a,v)=>a.map(x=>`<option${x===v?' selected':''}>${esc(x)}</option>`).join('');
   host.innerHTML=`<div class="card"><h2><i data-lucide="pencil"></i> ${admin?'Edit student details':'Edit my details'}</h2>
-    ${admin?`<label>Full name</label><input id="ef_n" value="${esc(s.fullName||'')}">`:''}
+    <label>Full name</label><input id="ef_n" value="${esc(s.fullName||'')}">
     <label>Mobile Number</label><input id="ef_m" type="tel" value="${esc(s.mobile||'')}">
     <label>WhatsApp Number</label><input id="ef_w" type="tel" value="${esc(s.whatsapp||'')}">
     <label>School</label><input id="ef_s" value="${esc(s.school||'')}">
@@ -3799,7 +3799,7 @@ async function studentEditCard(host,s,admin,onDone){
     const d={mobile:$("#ef_m").value.trim(),whatsapp:$("#ef_w").value.trim(),school:$("#ef_s").value.trim(),payMethod:$("#ef_p").value};
     if(!ph(d.mobile)||!ph(d.whatsapp)) return m.innerHTML='<div class="err">Enter valid mobile and WhatsApp numbers.</div>';
     if(d.school.length<2) return m.innerHTML='<div class="err">Please enter the school.</div>';
-    if(admin){ d.fullName=$("#ef_n").value.trim(); d.center=$("#ef_c").value; d.batch=$("#ef_b").value; if(d.fullName.length<3) return m.innerHTML='<div class="err">Enter the full name.</div>'; }
+    d.fullName=$("#ef_n").value.trim(); if(d.fullName.length<3) return m.innerHTML='<div class="err">Enter the full name.</div>'; if(admin){ d.center=$("#ef_c").value; d.batch=$("#ef_b").value; }
     busy(true);
     try{
       await updateDoc(doc(db,'students',uid),d);
