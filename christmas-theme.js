@@ -272,8 +272,8 @@
     '<path stroke-width="2.4" d="M100 4C97 -8 90 -15 80 -17M96 -4L99 -14M90 -11L90 -20M84 -15L78 -22"/>' +
     '<path stroke-width="2" d="M103 5C102 -6 98 -14 92 -19M100 -4L106 -12"/>';
 
-  function team(tx, ty) {
-    return '<g transform="translate(' + tx + ',' + ty + ')"><g class="dbob">' + BODY + LEGS +
+ function team(tx, ty) {
+    return '<g transform="translate(' + tx + ',' + ty + ')"><g class="dbob">' + BODY + SANTA_LEGS +
       '<g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">' +
       '<g transform="translate(100,4) scale(1.3) translate(-100,-4)">' + ANTLERS + '</g>' +
       '</g></g></g>';
