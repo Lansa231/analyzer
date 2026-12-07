@@ -279,127 +279,294 @@
       '</g></g></g>';
   }
 
-  var SLEIGH =
-    '<g transform="translate(0,10)">' +
-      '<path d="M22 82C12 62 24 44 42 46C54 48 56 66 54 82Z"/>' +
-      '<path d="M30 48L34 38L41 48Z"/><path d="M28 40L40 32L48 40L36 48Z"/>' +
-      '<path d="M52 84C48 62 60 50 76 50C92 50 100 62 98 84Z"/>' +
-      '<circle cx="78" cy="38" r="10"/>' +
-      '<path d="M88 35L95 40L88 43Z"/>' +
-      '<path d="M76 40C72 54 80 66 92 60C98 54 96 44 90 40Z"/>' +
-      '<path d="M67 35C64 24 66 14 74 10C82 6 90 12 91 22L90 33Z"/>' +
-      '<path d="M74 10C62 8 48 12 40 22C46 20 56 20 66 26Z"/><circle cx="39" cy="22" r="5"/>' +
-      '<path d="M65 33L92 30L93 37L66 40Z"/>' +
-      '<circle cx="116" cy="51" r="4.5"/>' +
-      '<path d="M14 54C12 74 22 92 46 96L126 96C146 94 156 80 154 64C153 58 146 57 145 62C146 70 140 78 128 80L60 80C42 78 32 68 34 54Z"/>' +
-      '<g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">' +
-        '<path stroke-width="7" d="M90 60L112 52"/>' +
-        '<path stroke-width="4" d="M6 104C4 114 22 116 40 116L122 116C150 116 164 106 166 90C167 82 158 80 156 86M44 116L46 96M110 116L112 96"/>' +
-      '</g>' +
-    '</g>';
+  var SLEIGH =// ===== Santa fly-by (reindeer with a real run cycle) =====
+(function () {
+  'use strict';
 
-  var SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 580 130" width="100%" height="100%" ' +
-    'fill="currentColor" style="overflow:visible">' +
-    team(200, 28) + team(320, 24) + team(440, 26) +
-    '<path fill="none" stroke="currentColor" stroke-width="1.5" d="M116 61Q200 84 278 72Q340 66 398 68Q460 66 518 70"/>' +
-    SLEIGH + '</svg>';
+  if (window.__santaFlyby) return;
+  window.__santaFlyby = true;
 
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+  var NS = 'http://www.w3.org/2000/svg';
+  var small = Math.min(window.innerWidth, window.innerHeight) < 640;
+
+  /* ------------------------------------------------------------------ */
+  /* styles                                                             */
+  /* ------------------------------------------------------------------ */
+  var styleEl = document.createElement('style');
+  styleEl.textContent = `
+    .santa-flyby{position:fixed;left:0;top:0;pointer-events:none;z-index:2147483000;
+      will-change:transform;contain:layout style;}
+    .santa-flyby svg{display:block;overflow:visible;}
+    .sf-spark{position:fixed;left:0;top:0;border-radius:50%;pointer-events:none;
+      background:radial-gradient(circle,#fff 0%,#ffe08a 42%,rgba(255,200,60,0) 72%);
+      animation:sf-spark .85s ease-out forwards;z-index:2147483000;transform-origin:50% 50%;}
+    @keyframes sf-spark{
+      from{opacity:1;transform:scale(1)}
+      to  {opacity:0;transform:scale(.2) translateY(12px)}
+    }`;
+  document.head.appendChild(styleEl);
+
+  /* ------------------------------------------------------------------ */
+  /* palette + tiny SVG helpers                                         */
+  /* ------------------------------------------------------------------ */
+  var C = {
+    body:   '#8b5a2b',
+    dark:   '#6b4423',
+    far:    '#5a3a1e',
+    hoof:   '#2b1a10',
+    light:  '#d9c6a8',
+    antler: '#cbb79a',
+    nose:   '#e8564a',
+    eye:    '#2b1a10'
+  };
+
+  function mk(tag, attrs) {
+    var n = document.createElementNS(NS, tag);
+    if (attrs) for (var k in attrs) n.setAttribute(k, attrs[k]);
+    return n;
+  }
+
+  /* leg geometry, drawn in local space with origin at the joint */
+  var UPPER_D = 'M-5.5 0 C-5.5 9 -4.8 19 -3.6 28 L3.6 28 C4.8 19 5.5 9 5.5 0 Z';
+  var LOWER_D = 'M-3.6 0 C-3.3 8 -2.7 17 -2.4 24 L2.4 24 C2.7 17 3.3 8 3.6 0 Z';
+  var UPPER_LEN = 28;
+
+  function makeLeg(px, py, fill) {
+    var pivot = mk('g', {});
+    pivot.appendChild(mk('path', { d: UPPER_D, fill: fill }));
+
+    var knee = mk('g', { transform: 'translate(0,' + UPPER_LEN + ')' });
+    knee.appendChild(mk('path', { d: LOWER_D, fill: fill }));
+    knee.appendChild(mk('ellipse', { cx: 0, cy: 26, rx: 5, ry: 3.4, fill: C.hoof }));
+
+    pivot.appendChild(knee);
+    pivot.setAttribute('transform', 'translate(' + px + ',' + py + ')');
+
+    return { pivot: pivot, knee: knee, px: px, py: py };
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* build the reindeer                                                 */
+  /* ------------------------------------------------------------------ */
+  var W = 240, H = 160;
+
+  var el = document.createElement('div');
+  el.className = 'santa-flyby';
+  el.setAttribute('aria-hidden', 'true');
+  el.style.width = W + 'px';
+  el.style.height = H + 'px';
+
+  var svg = mk('svg', { viewBox: '0 0 ' + W + ' ' + H, width: W, height: H });
+  var deer = mk('g', {});
+  svg.appendChild(deer);
+  el.appendChild(svg);
+
+  var hindFar   = makeLeg(77,  86, C.far);
+  var frontFar  = makeLeg(129, 86, C.far);
+  var hindNear  = makeLeg(85,  86, C.body);
+  var frontNear = makeLeg(137, 86, C.body);
+
+  /* far legs go behind the body */
+  deer.appendChild(hindFar.pivot);
+  deer.appendChild(frontFar.pivot);
+
+  /* body */
+  deer.appendChild(mk('ellipse', { cx: 105, cy: 74, rx: 42, ry: 20, fill: C.body }));
+
+  /* tail */
+  deer.appendChild(mk('path', {
+    d: 'M64 66 Q54 60 50 69',
+    fill: 'none', stroke: C.body, 'stroke-width': 6, 'stroke-linecap': 'round'
+  }));
+
+  /* near legs go in front of the body */
+  deer.appendChild(hindNear.pivot);
+  deer.appendChild(frontNear.pivot);
+
+  /* neck */
+  deer.appendChild(mk('path', {
+    d: 'M134 62 C142 52 152 42 162 32 L176 44 C166 54 156 66 150 78 Z',
+    fill: C.body
+  }));
+
+  /* head + face */
+  var head = mk('g', {});
+  head.appendChild(mk('ellipse', {
+    cx: 172, cy: 32, rx: 13, ry: 10, fill: C.body, transform: 'rotate(-22 172 32)'
+  }));
+  head.appendChild(mk('ellipse', {
+    cx: 184, cy: 39, rx: 7, ry: 5.5, fill: C.light, transform: 'rotate(-12 184 39)'
+  }));
+  head.appendChild(mk('circle', { cx: 190, cy: 40, r: 2.8, fill: C.nose }));
+  head.appendChild(mk('circle', { cx: 172, cy: 28, r: 1.7, fill: C.eye }));
+  head.appendChild(mk('path', { d: 'M165 22 Q158 12 166 13 Q171 17 169 24 Z', fill: C.dark }));
+  head.appendChild(mk('path', {
+    d: 'M166 20 C164 10 158 4 149 2 ' +
+       'M159 10 C152 7 148 7 144 10 ' +
+       'M169 18 C173 8 180 4 188 5 ' +
+       'M180 10 C186 8 190 10 192 14',
+    fill: 'none', stroke: C.antler, 'stroke-width': 2.6,
+    'stroke-linecap': 'round', 'stroke-linejoin': 'round'
+  }));
+  deer.appendChild(head);
+
+  /* ------------------------------------------------------------------ */
+  /* gait                                                               */
+  /* ------------------------------------------------------------------ */
+  var CYCLE    = small ? 420 : 460;   // ms per stride
+  var DUR      = small ? 9000 : 12000;
+  var SPARK_MS = small ? 130 : 70;
+
+  /* transverse gallop: hind leads, front follows */
+  var PHASE = { hindNear: 0.00, hindFar: 0.10, frontNear: 0.52, frontFar: 0.62 };
+  var SWING_A = { hind: 34, front: 29 };   // degrees the whole leg swings
+  var FLEX_A  = { hind: -46, front: 44 };  // degrees the knee folds
+
+  var LEGS = [
+    { leg: hindNear,  phase: PHASE.hindNear,  hind: true  },
+    { leg: hindFar,   phase: PHASE.hindFar,   hind: true  },
+    { leg: frontNear, phase: PHASE.frontNear, hind: false },
+    { leg: frontFar,  phase: PHASE.frontFar,  hind: false }
+  ];
+
+  function animateDeer(now) {
+    var phi = (now % CYCLE) / CYCLE;
+
+    for (var i = 0; i < LEGS.length; i++) {
+      var L  = LEGS[i];
+      var ph = (phi + L.phase) % 1;
+
+      var A = L.hind ? SWING_A.hind : SWING_A.front;
+      var B = L.hind ? FLEX_A.hind  : FLEX_A.front;
+
+      // swing: leg travels forward on the recovery, back on the power stroke
+      var swing = -A * Math.sin(ph * Math.PI * 2);
+      // knee: folded at mid-recovery, straight on the power stroke
+      var flex  = B * (1 + Math.cos(ph * Math.PI * 2)) * 0.5;
+
+      L.leg.pivot.setAttribute('transform',
+        'translate(' + L.leg.px + ',' + L.leg.py + ') rotate(' + swing.toFixed(2) + ')');
+      L.leg.knee.setAttribute('transform',
+        'translate(0,' + UPPER_LEN + ') rotate(' + flex.toFixed(2) + ')');
+    }
+
+    // body bob + slight pitch, twice per stride
+    var bob   = 3.2 * Math.sin(phi * Math.PI * 4 + 0.9);
+    var pitch = 2.0 * Math.sin(phi * Math.PI * 4 - 0.7);
+    deer.setAttribute('transform',
+      'translate(0,' + bob.toFixed(2) + ') rotate(' + pitch.toFixed(2) + ' 105 74)');
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* flight path                                                        */
+  /* ------------------------------------------------------------------ */
+  function pathPos(p, w, h) {
+    var x = -260 + p * (w + 520);
+    var y = h * 0.62
+          - Math.sin(p * Math.PI) * h * 0.30
+          + Math.sin(p * Math.PI * 6) * 7;
+    return { x: x, y: y };
+  }
+
+  function sparkle(x, y, s) {
+    var d = document.createElement('div');
+    d.className = 'sf-spark';
+    var sz = (3 + Math.random() * 6) * (s || 1);
+    d.style.width  = sz + 'px';
+    d.style.height = sz + 'px';
+    d.style.left   = (x + (Math.random() * 60 - 60)) + 'px';
+    d.style.top    = (y + (Math.random() * 50 - 15)) + 'px';
+    d.style.marginLeft = (-sz / 2) + 'px';
+    d.style.marginTop  = (-sz / 2) + 'px';
+    document.body.appendChild(d);
+
+    var kill = function () { if (d.parentNode) d.parentNode.removeChild(d); };
+    d.addEventListener('animationend', kill);
+    setTimeout(kill, 1400);
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* loop                                                               */
+  /* ------------------------------------------------------------------ */
+  var running = false;
+
+  function cycle() {
+    if (running) return;
+    running = true;
+
+    var t0 = performance.now();
+    var lastSpark = 0;
+
+    function frame(now) {
+      var w = window.innerWidth;
+      var h = window.innerHeight;
+      var p = (now - t0) / DUR;
+
+      if (p >= 1) {
+        running = false;
+        el.style.display = 'none';
+        setTimeout(function () { el.style.display = ''; cycle(); }, 5000);
+        return;
+      }
+
+      animateDeer(now);
+
+      var c   = pathPos(p, w, h);
+      var a   = pathPos(Math.max(0, p - 0.004), w, h);
+      var b   = pathPos(Math.min(1, p + 0.004), w, h);
+      var ang = Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI;
+      ang = Math.max(-14, Math.min(14, ang));
+
+      var s = (small ? 0.62 : 0.95) * (0.86 + 0.20 * Math.sin(p * Math.PI));
+
+      el.style.transform =
+        'translate(' + c.x.toFixed(1) + 'px,' + c.y.toFixed(1) + 'px) ' +
+        'rotate(' + ang.toFixed(2) + 'deg) ' +
+        'scale(' + s.toFixed(3) + ') ' +
+        'translate(-110px,-75px)';
+
+      if (now - lastSpark > SPARK_MS) {
+        lastSpark = now;
+        sparkle(c.x, c.y, s);
+      }
+
+      requestAnimationFrame(frame);
+    }
+
+    requestAnimationFrame(frame);
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* theme hook (kept from your original paint())                       */
+  /* ------------------------------------------------------------------ */
+  function paint() {
+    var root = document.documentElement;
+    var dark = root.getAttribute('data-theme') === 'dark' ||
+               root.classList.contains('dark') ||
+               (window.matchMedia &&
+                window.matchMedia('(prefers-color-scheme: dark)').matches);
+    el.style.filter = dark
+      ? 'drop-shadow(0 0 7px rgba(255,215,120,.45))'
+      : 'drop-shadow(0 3px 5px rgba(0,0,0,.18))';
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* start                                                              */
+  /* ------------------------------------------------------------------ */
   function start() {
-    var small = window.innerWidth < 600;
-    var W = small ? 220 : 360, H = W * 130 / 580;
+    if (!document.body) return;
 
-    var el = document.createElement('div');
-    el.id = 'santa-run';
-    el.setAttribute('aria-hidden', 'true');
-    el.style.cssText = 'position:fixed;left:0;top:0;z-index:2147483000;pointer-events:none;' +
-      'will-change:transform;opacity:.97;width:' + W + 'px;height:' + H + 'px;' +
-      'transform:translate(-' + (W + 50) + 'px,0)';
-    el.innerHTML = SVG;
-
-    function paint() {
-      var dark = isDark();
-      el.style.color = dark ? DARK_COLOR : LIGHT_COLOR;
-      el.style.filter = dark
-        ? 'drop-shadow(0 0 1.5px rgba(30,15,50,.85)) drop-shadow(0 3px 6px rgba(0,0,0,.3))'
-        : 'drop-shadow(0 3px 5px rgba(60,10,20,.25))';
-    }
-    paint();
+    el.style.display = 'none';
     document.body.appendChild(el);
-
-    Array.prototype.forEach.call(el.querySelectorAll('.dbob'), function (g, i) {
-      if (g.animate) g.animate(
-        [{ transform: 'translateY(0)' }, { transform: 'translateY(-5px)' }, { transform: 'translateY(0)' }],
-        { duration: 420, iterations: Infinity, delay: -i * 110, easing: 'ease-in-out' }
-      );
-    });
-
-    function pos(p, vw, vh) {
-      return {
-        x: -W + p * (vw + 2 * W),
-        y: vh * (0.5 - 0.42 * Math.sin(Math.PI * p)) + 12 * Math.sin(Math.PI * p * 7)
-      };
-    }
-    function frames(vw, vh) {
-      var out = [], n = 90;
-      for (var i = 0; i <= n; i++) {
-        var p = i / n,
-            a = pos(Math.max(0, p - .006), vw, vh),
-            b = pos(Math.min(1, p + .006), vw, vh),
-            c = pos(p, vw, vh);
-        var ang = Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI * 0.85;
-        out.push({ transform: 'translate(' + c.x + 'px,' + c.y + 'px) rotate(' + ang + 'deg)' });
-      }
-      return out;
-    }
-
-    function sparkle() {
-      var r = el.getBoundingClientRect();
-      if (r.right < 0 || r.left > window.innerWidth) return;
-      var s = document.createElement('div'), z = 2 + Math.random() * 3;
-      s.style.cssText = 'position:fixed;pointer-events:none;border-radius:50%;z-index:2147482999;' +
-        'width:' + z + 'px;height:' + z + 'px;background:' + el.style.color + ';' +
-        'box-shadow:0 0 6px 1px ' + el.style.color + ';' +
-        'left:' + (r.left + r.width * 0.03 + Math.random() * 24) + 'px;' +
-        'top:' + (r.top + r.height * (0.4 + Math.random() * 0.55)) + 'px';
-      document.body.appendChild(s);
-      if (s.animate) {
-        s.animate(
-          [{ opacity: 1, transform: 'translate(0,0) scale(1)' },
-           { opacity: 0, transform: 'translate(' + (-10 - Math.random() * 25) + 'px,' + (10 + Math.random() * 30) + 'px) scale(.3)' }],
-          { duration: 1100 + Math.random() * 600, easing: 'ease-out' }
-        ).onfinish = function () { s.remove(); };
-      } else { s.remove(); }
-    }
-
-    function run() {
-      paint();
-      if (el.animate) {
-        var a = el.animate(frames(window.innerWidth, window.innerHeight),
-          { duration: small ? 9000 : 12000, easing: 'linear' });
-        var t = setInterval(sparkle, small ? 130 : 70);
-        a.onfinish = function () { clearInterval(t); setTimeout(run, 5000); };
-      } else {
-        var dur = small ? 9000 : 12000, t0 = null;
-        var t = setInterval(sparkle, small ? 130 : 70);
-        (function step(ts) {
-          if (t0 === null) t0 = ts;
-          var p = ((ts - t0) % dur) / dur;
-          var c = pos(p, window.innerWidth, window.innerHeight);
-          var a2 = pos(Math.max(0, p - 0.006), window.innerWidth, window.innerHeight);
-          var b2 = pos(Math.min(1, p + 0.006), window.innerWidth, window.innerHeight);
-          var ang = Math.atan2(b2.y - a2.y, b2.x - a2.x) * 180 / Math.PI * 0.85;
-          el.style.transform = 'translate(' + c.x + 'px,' + c.y + 'px) rotate(' + ang + 'deg)';
-          if (p < 0.999) requestAnimationFrame(step);
-          else { clearInterval(t); setTimeout(run, 5000); }
-        })(performance.now());
-      }
-    }
+    paint();
 
     var mo = new MutationObserver(paint);
     mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'class'] });
-    if (document.body) mo.observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    mo.observe(document.body,            { attributes: true, attributeFilter: ['class'] });
 
-    setTimeout(run, 1200);
+    setTimeout(function () { el.style.display = ''; cycle(); }, 1200);
   }
 
   if (document.body) start();
