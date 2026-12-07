@@ -4,7 +4,7 @@
  * Remove later: delete that line, or set ENABLED = false.
  * Auto-switches off after EXPIRES. Test "off" with  ?xmas=off
  *
- *   • Santa hat on every card (and a small one on the header logo)
+ *   • Santa hat on every card (and a small one on the header logo) 
  *   • A few baubles hanging from the sticky header bar (visible on every page)
  *   • Soft snowfall (icy blue on light theme, white on dark)
  *   • Festive recolor of the whole site: PALETTE = 'red' or 'green' (RECOLOR = false keeps your blue)
