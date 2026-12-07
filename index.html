@@ -4007,10 +4007,145 @@ async function tabPaymentsAdmin(){
   try {
     const ss = await getDocs(collection(db,'students'));
     const students = ss.docs.map(d => ({ id: d.id, ...d.data() }));
-    approverPayments({ students, host: $("#tabBody") });
+    $("#tabBody").innerHTML = '<div id="payUp"></div><div id="payMain"></div>';
+    paymentUploadCard({ students, host: $("#payUp") });
+    approverPayments({ students, host: $("#payMain") });
   } catch(e) {
     $("#tabBody").innerHTML = `<div class="card"><div class="err">${esc(friendly(e))}</div></div>`;
   }
+}
+  /* ============================== DEVELOPER: bulk mark as paid from Excel ============================== */
+function paymentUploadCard({ students, host }) {
+  const ALL_CLASSES = [...new Set(Object.values(CLASS_OPTS).flat())];
+  const cur = ymNow();
+
+  // lookup: barcode / NIC / skey  ->  student
+  const byKey = new Map();
+  students.forEach(s => {
+    [s.barcode, s.nic, s.skey].forEach(k => {
+      const v = String(k || '').trim().toUpperCase();
+      if (v) byKey.set(v, s);
+    });
+  });
+
+  host.innerHTML = `<div class="card">
+    <h2><i data-lucide="upload"></i> Bulk mark as paid (Excel)</h2>
+    <p class="sub" style="margin:0 0 8px">Upload a sheet of students who paid for a month. Each row just needs the student's <b>barcode</b> or <b>NIC</b> (any column). Other columns are ignored.</p>
+    <div class="row">
+      <div><label style="margin-top:0">Month</label>
+        <select id="puM">${ymOptions().map(m => `<option value="${m}"${m === cur ? ' selected' : ''}>${esc(ymLabel(m))}</option>`).join('')}</select></div>
+      <div><label style="margin-top:0">Class</label>
+        <select id="puC"><option value="">— not specified —</option>${ALL_CLASSES.map(c => `<option>${esc(c)}</option>`).join('')}</select></div>
+      <div style="flex:2;min-width:220px"><label style="margin-top:0">Excel / CSV file</label>
+        <input id="puF" type="file" accept=".xlsx,.xls,.csv"></div>
+    </div>
+    <div class="btn-row" style="margin-top:10px"><button type="button" class="btn btn-ghost btn-sm" id="puTpl"><i data-lucide="download"></i> Download template</button></div>
+    <div id="puOut"></div>
+  </div>`;
+
+  const out = $("#puOut");
+  let parsed = null;   // { matched: Map(skey -> student), unmatched: [text] }
+
+  $("#puTpl").onclick = async () => {
+    await LIBS.xlsx();
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Barcode', 'Name'], ['ABCD1234', 'Example Student']]), 'Paid');
+    XLSX.writeFile(wb, 'paid-students-template.xlsx');
+  };
+
+  const preview = async () => {
+    if (!parsed) return;
+    const ym = $("#puM").value;
+    // who is already marked paid for this month (one query)
+    const already = new Set();
+    try {
+      const q = await getDocs(query(collection(db, 'payments'), where('month', '==', ym)));
+      q.docs.forEach(d => { if (d.data().paid !== false) already.add(d.id); });
+    } catch (_) {}
+    const all = [...parsed.matched.values()];
+    const toMark = all.filter(s => !already.has(skeyOf(s) + '_' + ym));
+    const skipped = all.length - toMark.length;
+    const un = parsed.unmatched;
+
+    out.innerHTML = `
+      <div class="grid g4" style="margin-top:14px">
+        <div class="stat"><div class="num">${toMark.length}</div><div class="lbl">Will be marked paid</div></div>
+        <div class="stat"><div class="num">${skipped}</div><div class="lbl">Already paid</div></div>
+        <div class="stat"><div class="num">${un.length}</div><div class="lbl">Rows not matched</div></div>
+      </div>
+      ${toMark.length ? `<div class="tbl-wrap" style="margin-top:12px;max-height:280px;overflow-y:auto"><table>
+        <tr><th>#</th><th>Name</th><th>Barcode</th><th>Center</th><th>Batch</th></tr>
+        ${toMark.map((s, i) => `<tr><td>${i + 1}</td><td><b>${esc(s.fullName || '')}</b></td><td class="mono">${esc(s.barcode || '—')}</td><td>${esc(s.center || '—')}</td><td>${esc(s.batch || '')}</td></tr>`).join('')}
+      </table></div>` : ''}
+      ${un.length ? `<details style="margin-top:12px"><summary class="sub" style="cursor:pointer;margin:0">Show ${un.length} unmatched row${un.length === 1 ? '' : 's'}</summary>
+        <div class="err" style="max-height:160px;overflow-y:auto">${un.map(esc).join('<br>')}</div></details>` : ''}
+      ${toMark.length ? `<button class="btn btn-primary" id="puGo" style="width:auto">Confirm — mark ${toMark.length} as paid for ${esc(ymLabel(ym))}</button>` : '<div class="hint">Nothing new to mark.</div>'}
+      <div id="puMsg"></div>`;
+
+    if ($("#puGo")) $("#puGo").onclick = async () => {
+      const cls = $("#puC").value;
+      busy(true);
+      let done = 0;
+      try {
+        for (let i = 0; i < toMark.length; i += 10) {
+          await Promise.all(toMark.slice(i, i + 10).map(s =>
+            setDoc(doc(db, 'payments', skeyOf(s) + '_' + ym), {
+              nic: skeyOf(s), month: ym, cls, paid: true,
+              name: s.fullName || '', barcode: s.barcode || '', center: s.center || '',
+              batch: s.batch || BATCHES[0],
+              by: profile.fullName || '', byUid: user.uid, at: Date.now()
+            })
+          ));
+          done += Math.min(10, toMark.length - i);
+        }
+        busy(false);
+        parsed = null;
+        $("#puF").value = '';
+        out.innerHTML = `<div class="ok">✅ ${done} student${done === 1 ? '' : 's'} marked as paid for ${esc(ymLabel(ym))}.</div>`;
+      } catch (e) {
+        busy(false);
+        $("#puMsg").innerHTML = `<div class="err">Saved ${done} of ${toMark.length} before an error: ${esc(friendly(e))}. Upload again to finish the rest.</div>`;
+      }
+    };
+  };
+
+  $("#puF").onchange = async e => {
+    const f = e.target.files[0];
+    out.innerHTML = ''; parsed = null;
+    if (!f) return;
+    busy(true);
+    try {
+      await LIBS.xlsx();
+      const wb = XLSX.read(await f.arrayBuffer(), { type: 'array' });
+      const matched = new Map(), unmatched = [];
+      wb.SheetNames.forEach(sn => {
+        XLSX.utils.sheet_to_json(wb.Sheets[sn], { header: 1, raw: false, defval: '' }).forEach(row => {
+          const cells = row.map(c => String(c).trim()).filter(Boolean);
+          if (!cells.length) return;
+          let hit = null;
+          for (const c of cells) {
+            const v = c.toUpperCase().replace(/\s/g, '');
+            hit = byKey.get(v) || (/^\d{1,7}$/.test(v) ? byKey.get(v.padStart(8, '0')) : null);   // Excel drops leading zeros
+            if (hit) break;
+          }
+          if (hit) matched.set(skeyOf(hit), hit);
+          else {
+            const txt = cells.join(' | ');
+            if (!/barcode|nic|name|student/i.test(txt)) unmatched.push(txt);   // skip the header row
+          }
+        });
+      });
+      busy(false);
+      if (!matched.size && !unmatched.length) { out.innerHTML = '<div class="err">The file looks empty.</div>'; return; }
+      parsed = { matched, unmatched };
+      preview();
+    } catch (err) {
+      busy(false);
+      out.innerHTML = `<div class="err">Could not read that file: ${esc(err.message || String(err))}</div>`;
+    }
+  };
+
+  $("#puM").onchange = preview;   // switching month re-checks who is already paid
 }
 function openExaminerAttendanceModal(ex, papersAll, rosterAll){
   const isTheirs = r => (r.byUid && r.byUid === ex.id) || (!r.byUid && r.by === (ex.fullName || ''));
