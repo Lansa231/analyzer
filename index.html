@@ -4005,13 +4005,20 @@ async function examinerView(){
   }catch(e){ app.innerHTML = `${back}<div class="card"><div class="err">${esc(friendly(e))}</div></div>`; }
 }
 /* ============================================================================
-   PAYMENTS UPDATE — paste into the <script type="module"> in index.html
+   PAYMENTS UPDATE v2 — replaces the code you pasted last time.
 
-   1. DELETE your old   async function tabPaymentsAdmin(){ ... }
-   2. DELETE your old   function paymentUploadCard({ students, host }) { ... }
-   3. Paste EVERYTHING below in their place (same spot in the file).
-   4. Then make the 4 small edits listed in the chat reply
-      (route(), renderHdr(), and the button in studentView()).
+   In index.html, delete everything from   const ymAdd = ...
+   down to the end of   function paymentUploadCard(...) { ... }
+   (the closing } just before  function openExaminerAttendanceModal( )
+   and paste ALL of this file in the same place.
+
+   The route()/renderHdr()/studentView() edits from before stay as they are.
+
+   What's new:
+   • After an Excel upload the whole dashboard reloads, so the new
+     "not signed up" students appear in the Students tab search.
+   • Upload log card (date, who uploaded, month, file, counts).
+   • Remove button on paid rows in the monthly list and on the history page.
    ========================================================================== */
 
 /* ---------- small helper: add n months to "YYYY-MM" ---------- */
@@ -4023,28 +4030,64 @@ const ymAdd = (ym, n) => {
 
 /* ============================== DEVELOPER: Payments tab ============================== */
 async function tabPaymentsAdmin(flash) {
+  // message left by the upload card (survives the dashboard reload)
+  const note = state.payFlash || (typeof flash === 'string' ? flash : '');
+  state.payFlash = '';
+
   $("#tabBody").innerHTML = '<div class="card"><p class="sub">Loading…</p></div>';
   try {
-    const [ss, ps] = await Promise.all([
+    const [ss, ps, lg] = await Promise.all([
       getDocs(collection(db, 'students')),
-      getDocs(collection(db, 'pending')).catch(() => null)
+      getDocs(collection(db, 'pending')).catch(() => null),
+      getDoc(doc(db, 'settings', 'paymentUploads')).catch(() => null)
     ]);
     const students = ss.docs.map(d => ({ id: d.id, ...d.data() }));
     const pending  = ps ? ps.docs.map(d => ({ id: d.id, ...d.data() })) : [];
+    const log      = lg && lg.exists() ? (lg.data().items || []) : [];
     // "not signed up yet" students, shaped like students so the lookups work for them too
     const pendAsStu = pending.map(p => ({ ...p, skey: p.id, signedUp: false }));
     const everyone  = students.concat(pendAsStu);
 
     $("#tabBody").innerHTML =
-      (typeof flash === 'string' && flash ? `<div class="ok" style="margin:0 0 16px">${esc(flash)}</div>` : '') +
-      '<div id="payList"></div><div id="payUp"></div><div id="payMain"></div>';
+      (note ? `<div class="ok" style="margin:0 0 16px">${esc(note)}</div>` : '') +
+      '<div id="payList"></div><div id="payUp"></div><div id="payLog"></div><div id="payMain"></div>';
 
     paymentListCard({ students, pending, host: $("#payList") });
-    paymentUploadCard({ students: everyone, host: $("#payUp"), onDone: msg => tabPaymentsAdmin(msg) });
+    paymentUploadCard({
+      students: everyone, host: $("#payUp"),
+      // reload the whole dashboard so new students show up in the Students tab too
+      onDone: msg => { state.payFlash = msg; teacherDash(); }
+    });
+    paymentLogCard({ items: log, host: $("#payLog") });
     approverPayments({ students: everyone, host: $("#payMain") });
   } catch (e) {
     $("#tabBody").innerHTML = `<div class="card"><div class="err">${esc(friendly(e))}</div></div>`;
   }
+}
+
+/* ============================== DEVELOPER: upload log ============================== */
+function paymentLogCard({ items, host }) {
+  const list = items.slice(0, 30);
+  host.innerHTML = `<div class="card">
+    <h2><i data-lucide="history"></i> Upload log</h2>
+    <p class="sub" style="margin:0 0 8px">Every Excel upload that was confirmed, newest first. The files themselves are not stored.</p>
+    ${list.length ? `<div class="tbl-wrap"><table>
+      <tr><th>Date</th><th>Uploaded by</th><th>Month</th><th>Class</th><th>File</th><th>Marked paid</th><th>New students</th><th>Already paid</th><th>Rows skipped</th></tr>
+      ${list.map(e => `<tr>
+        <td class="mono">${esc(e.at ? new Date(e.at).toLocaleString() : '—')}</td>
+        <td>${esc(e.by || '—')}</td>
+        <td><b>${esc(e.month ? ymLabel(e.month) : '—')}</b></td>
+        <td>${esc(e.cls || '—')}</td>
+        <td>${esc(e.file || '—')}</td>
+        <td><span class="pill good">${Number(e.marked) || 0}</span></td>
+        <td>${Number(e.created) ? `<span class="pill brand">${Number(e.created)}</span>` : '0'}</td>
+        <td>${Number(e.already) || 0}</td>
+        <td>${Number(e.unusable) || 0}</td>
+      </tr>`).join('')}
+    </table></div>
+    ${items.length > list.length ? `<p class="sub" style="margin-top:8px">Showing the latest ${list.length} of ${items.length}.</p>` : ''}`
+    : '<p class="sub">No uploads yet. Confirmed Excel uploads will be listed here.</p>'}
+  </div>`;
 }
 
 /* ============================== DEVELOPER: paid / not-paid list + search ============================== */
@@ -4126,11 +4169,26 @@ function paymentListCard({ students, pending, host }) {
           <td>${r.pay ? '<span class="pill good">Paid</span>' : '<span class="pill bad">Not paid</span>'}</td>
           <td>${esc((r.pay && r.pay.cls) || '—')}</td>
           <td class="mono">${r.pay && r.pay.at ? esc(new Date(r.pay.at).toLocaleDateString()) : '—'}${r.pay && r.pay.by ? `<div class="sub" style="margin:2px 0 0;font-size:.68rem">by ${esc(r.pay.by)}</div>` : ''}</td>
-          <td style="text-align:right"><a class="btn btn-ghost btn-sm" href="#/payment-history/${encodeURIComponent(r.key)}"><i data-lucide="history"></i> History</a></td>
+          <td style="text-align:right;white-space:nowrap">
+            <a class="btn btn-ghost btn-sm" href="#/payment-history/${encodeURIComponent(r.key)}"><i data-lucide="history"></i> History</a>
+            ${r.pay ? `<button type="button" class="btn btn-danger btn-sm" data-plrm="${esc(r.key)}">Remove</button>` : ''}
+          </td>
         </tr>`).join('')}
       </table></div>
       ${list.length > MAX ? `<p class="sub" style="margin-top:8px">Showing the first ${MAX} of ${list.length}. Use the search or filters to narrow down.</p>` : ''}`
       : `<p class="sub">${q ? 'No student matches that search.' : 'Nobody to show here.'}</p>`}`;
+
+    // Remove = un-mark this student's payment for the selected month
+    out.querySelectorAll('[data-plrm]').forEach(b => b.onclick = async () => {
+      const k = b.dataset.plrm, r = rows.get(k);
+      if (!confirm(`Remove ${r ? r.name : 'this student'}'s payment for ${ymLabel(st.ym)}?`)) return;
+      busy(true);
+      try {
+        await deleteDoc(doc(db, 'payments', k + '_' + st.ym));
+        paidMap.delete(k);
+        busy(false); draw();
+      } catch (e) { busy(false); alert(friendly(e)); }
+    });
   };
 
   const load = async () => {
@@ -4218,7 +4276,7 @@ async function payHistory() {
       </div>
       <div class="card"><h2><i data-lucide="history"></i> Month by month</h2>
         <div class="tbl-wrap"><table>
-          <tr><th>Month</th><th>Status</th><th>Class</th><th>Marked by</th><th>Date marked</th></tr>
+          <tr><th>Month</th><th>Status</th><th>Class</th><th>Marked by</th><th>Date marked</th><th></th></tr>
           ${months.map(m => {
             const r = byMonth[m];
             const upcoming = !r && m > now;
@@ -4228,11 +4286,22 @@ async function payHistory() {
               <td>${esc((r && r.cls) || '—')}</td>
               <td>${esc((r && r.by) || '—')}</td>
               <td class="mono">${r && r.at ? esc(new Date(r.at).toLocaleString()) : '—'}</td>
+              <td style="text-align:right">${r ? `<button type="button" class="btn btn-danger btn-sm" data-hrm="${esc(m)}">Remove</button>` : ''}</td>
             </tr>`;
           }).join('')}
         </table></div>
         <p class="sub" style="margin-top:10px">Shows the last 6 months, and every month this student has paid for.</p>
       </div>`;
+
+    // Remove = un-mark the payment for that month
+    document.querySelectorAll('[data-hrm]').forEach(b => b.onclick = async () => {
+      if (!confirm(`Remove ${name}'s payment for ${ymLabel(b.dataset.hrm)}?`)) return;
+      busy(true);
+      try {
+        await deleteDoc(doc(db, 'payments', key + '_' + b.dataset.hrm));
+        busy(false); payHistory();
+      } catch (e) { busy(false); alert(friendly(e)); }
+    });
   } catch (e) { app.innerHTML = `${back}<div class="card"><div class="err">${esc(friendly(e))}</div></div>`; }
 }
 
@@ -4240,7 +4309,8 @@ async function payHistory() {
    Rows that match a student (barcode / NIC) are marked paid.
    Rows that match nobody but contain an 8-character barcode AND a name get a new
    "not signed up yet" student record, and are marked paid. When that student later
-   signs up with the same barcode, the payment is already linked to them. */
+   signs up with the same barcode, the payment is already linked to them.
+   Every confirmed upload is written to the Upload log. */
 function paymentUploadCard({ students, host, onDone }) {
   const ALL_CLASSES = [...new Set(Object.values(CLASS_OPTS).flat())];
   const cur = ymNow();
@@ -4281,7 +4351,8 @@ function paymentUploadCard({ students, host, onDone }) {
   });
 
   const out = $("#puOut");
-  let parsed = null;   // { matched: Map(skey -> student), creates: Map(barcode -> {barcode,name}), unmatched: [text] }
+  let parsed = null;     // { matched: Map(skey -> student), creates: Map(barcode -> {barcode,name}), unmatched: [text] }
+  let fileName = '';
 
   $("#puTpl").onclick = async () => {
     await LIBS.xlsx();
@@ -4368,10 +4439,26 @@ function paymentUploadCard({ students, host, onDone }) {
           }));
           done += Math.min(10, items.length - i);
         }
+
+        // write the upload log entry (newest first, keep the latest 200)
+        let logOk = true;
+        try {
+          const lg = await getDoc(doc(db, 'settings', 'paymentUploads')).catch(() => null);
+          const prev = lg && lg.exists() ? (lg.data().items || []) : [];
+          const entry = {
+            id: Date.now().toString(36), at: Date.now(),
+            by: profile.fullName || '', byUid: user.uid,
+            month: ym, cls, file: fileName,
+            marked: done, created: newList.length, already: skipped, unusable: un.length
+          };
+          await setDoc(doc(db, 'settings', 'paymentUploads'), { items: [entry, ...prev].slice(0, 200) });
+        } catch (_) { logOk = false; }
+
         busy(false);
         parsed = null;
         const msg = `${done} student${done === 1 ? '' : 's'} marked as paid for ${ymLabel(ym)}` +
-                    (newList.length ? ` (${newList.length} new student record${newList.length === 1 ? '' : 's'} created).` : '.');
+                    (newList.length ? ` (${newList.length} new student record${newList.length === 1 ? '' : 's'} created).` : '.') +
+                    (logOk ? '' : ' The payments were saved, but the upload log entry could not be saved.');
         if (onDone) onDone(msg);
         else { $("#puF").value = ''; out.innerHTML = `<div class="ok">✅ ${esc(msg)}</div>`; }
       } catch (e) {
@@ -4383,7 +4470,7 @@ function paymentUploadCard({ students, host, onDone }) {
 
   $("#puF").onchange = async e => {
     const f = e.target.files[0];
-    out.innerHTML = ''; parsed = null;
+    out.innerHTML = ''; parsed = null; fileName = f ? f.name : '';
     if (!f) return;
     busy(true);
     try {
