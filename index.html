@@ -4174,7 +4174,21 @@ function paymentLogCard({ items, host }) {
 }
 
 
-/* ============================== DEVELOPER: paid / not-paid list + search ============================== */
+/* ============================================================================
+   MONTHLY PAYMENT LIST — "Download PDF" button
+
+   PART 1: REPLACE the whole  function paymentListCard({ students, pending, host }) { ... }
+           (it ends right before the comment  /* ===== DEVELOPER: one student's payment history page )
+   PART 2: ADD the new function  downloadPaymentListPDF  anywhere next to it
+           (for example straight under paymentListCard).
+
+   The PDF contains exactly what the list is showing: the month, the view you
+   chose (Paid / Not paid / All), the batch + center filters and the search —
+   and ALL matching students (not just the first 500 shown on screen).
+   ========================================================================== */
+
+
+/* ──────────────────────── PART 1 — replace paymentListCard ──────────────────────── */
 function paymentListCard({ students, pending, host }) {
   // everyone we know about: signed-up students + students who haven't signed up yet
   const seen = new Map();
@@ -4191,6 +4205,7 @@ function paymentListCard({ students, pending, host }) {
 
   const st = { ym: ymNow(), view: 'paid', q: '', batch: 'All', center: 'All' };
   let paidMap = new Map();   // studentKey -> payment record for the selected month
+  let cur = { list: [], paid: 0, total: 0 };   // what the list is showing right now (used by the PDF)
   const VIEWS = [['paid', 'Paid'], ['unpaid', 'Not paid'], ['all', 'All']];
 
   host.innerHTML = `<div class="card">
@@ -4206,8 +4221,11 @@ function paymentListCard({ students, pending, host }) {
       <div style="flex:2;min-width:220px"><label style="margin-top:0">Search student</label>
         <input id="plQ" placeholder="Name, barcode or NIC" autocomplete="off"></div>
     </div>
-    <div class="tabs" id="plTabs" style="margin:16px 0 0">
-      ${VIEWS.map(([v, l]) => `<button type="button" data-plv="${v}" class="${v === st.view ? 'active' : ''}">${l}</button>`).join('')}
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:16px">
+      <div class="tabs" id="plTabs" style="margin:0">
+        ${VIEWS.map(([v, l]) => `<button type="button" data-plv="${v}" class="${v === st.view ? 'active' : ''}">${l}</button>`).join('')}
+      </div>
+      <button type="button" class="btn btn-ghost btn-sm" id="plPdf" style="margin-left:auto"><i data-lucide="file-text"></i> Download PDF</button>
     </div>
     <div id="plOut"></div>
   </div>`;
@@ -4235,6 +4253,8 @@ function paymentListCard({ students, pending, host }) {
     if (st.view === 'unpaid') list = list.filter(r => !r.pay);
     list.sort((a, b) => String(a.name).localeCompare(String(b.name)));
 
+    cur = { list, paid: paidN, total };   // remember for the PDF button
+
     const MAX = 500, shown = list.slice(0, MAX);
     out.innerHTML = `
       <div class="grid g4" style="margin:16px 0">
@@ -4259,7 +4279,7 @@ function paymentListCard({ students, pending, host }) {
           </td>
         </tr>`).join('')}
       </table></div>
-      ${list.length > MAX ? `<p class="sub" style="margin-top:8px">Showing the first ${MAX} of ${list.length}. Use the search or filters to narrow down.</p>` : ''}`
+      ${list.length > MAX ? `<p class="sub" style="margin-top:8px">Showing the first ${MAX} of ${list.length} here. The PDF includes all ${list.length}.</p>` : ''}`
       : `<p class="sub">${q ? 'No student matches that search.' : 'Nobody to show here.'}</p>`}`;
 
     // Remove = un-mark this student's payment for the selected month
@@ -4300,7 +4320,95 @@ function paymentListCard({ students, pending, host }) {
     document.querySelectorAll('[data-plv]').forEach(x => x.classList.toggle('active', x === b));
     draw();
   });
+  $("#plPdf").onclick = () => downloadPaymentListPDF({
+    rows: cur.list, ym: st.ym, view: st.view, batch: st.batch, center: st.center, q: st.q.trim(),
+    paid: cur.paid, total: cur.total
+  });
   load();
+}
+
+
+/* ──────────────────────── PART 2 — add this new function ──────────────────────── */
+async function downloadPaymentListPDF({ rows, ym, view, batch, center, q, paid, total }) {
+  if (!rows || !rows.length) { alert('Nothing to download for this view.'); return; }
+  try { await LIBS.pdf(); } catch (e) { alert('Could not load the PDF library. Check your connection.'); return; }
+  const { jsPDF } = window.jspdf;
+  if (!jsPDF) { alert('PDF library not loaded. Please reload the page.'); return; }
+
+  const d = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+  const PW = d.internal.pageSize.width, PH = d.internal.pageSize.height;
+  const viewLabel = { paid: 'Paid students', unpaid: 'Not paid students', all: 'All students' }[view] || 'Students';
+  const filters = [
+    viewLabel,
+    batch !== 'All' ? 'Batch: ' + batch : 'All batches',
+    center !== 'All' ? 'Center: ' + center : 'All centers',
+    q ? 'Search: "' + q + '"' : ''
+  ].filter(Boolean).join('  ·  ');
+
+  const drawFrame = () => {
+    d.setFont('helvetica', 'bold');
+    d.setFontSize(15);
+    d.setTextColor(21, 128, 61);
+    d.text('S.K. Wellala Biology Paper Class', PW / 2, 14, { align: 'center' });
+    d.setFontSize(12);
+    d.setTextColor(40);
+    d.text('Monthly Payment List — ' + ymLabel(ym), PW / 2, 21, { align: 'center' });
+
+    d.setFont('helvetica', 'normal');
+    d.setFontSize(9);
+    d.setTextColor(80);
+    d.text(filters, 12, 29);
+    d.text(`Paid: ${paid}   ·   Not paid: ${total - paid}   ·   Total: ${total}`, 12, 34);
+    d.text(`Rows in this list: ${rows.length}`, PW - 12, 34, { align: 'right' });
+    d.setTextColor(0);
+
+    d.setFontSize(8);
+    d.setTextColor(120);
+    d.text('Generated ' + new Date().toLocaleString(), 12, PH - 8);
+    d.setTextColor(0);
+  };
+
+  d.autoTable({
+    startY: 38,
+    margin: { left: 12, right: 12, top: 38, bottom: 15 },
+    head: [['#', 'Student', 'Barcode', 'Center', 'Batch', 'Status', 'Class']],
+    body: rows.map((r, i) => [
+      String(i + 1), r.name || '—', r.barcode || '—', r.center || '—', r.batch || '—',
+      r.pay ? 'Paid' : 'Not paid', (r.pay && r.pay.cls) || '—'
+    ]),
+    theme: 'grid',
+    styles: { font: 'helvetica', fontSize: 9, cellPadding: 2.5, valign: 'middle', lineColor: [180, 180, 180], lineWidth: 0.2 },
+    headStyles: { fillColor: [21, 128, 61], textColor: 255, fontStyle: 'bold', halign: 'center' },
+    alternateRowStyles: { fillColor: [245, 250, 246] },
+    columnStyles: {
+      0: { cellWidth: 9, halign: 'center' },
+      1: { cellWidth: 52 },
+      2: { cellWidth: 25, halign: 'center' },
+      3: { cellWidth: 30 },
+      4: { cellWidth: 20, halign: 'center' },
+      5: { cellWidth: 18, halign: 'center' },
+      6: { cellWidth: 32 }
+    },
+    didParseCell: h => {
+      if (h.section === 'body' && h.column.index === 5) {
+        h.cell.styles.textColor = h.cell.raw === 'Paid' ? [21, 128, 61] : [185, 28, 28];
+        h.cell.styles.fontStyle = 'bold';
+      }
+    },
+    didDrawPage: drawFrame
+  });
+
+  // page numbers (after we know the total)
+  const pages = d.internal.getNumberOfPages();
+  for (let i = 1; i <= pages; i++) {
+    d.setPage(i);
+    d.setFontSize(8);
+    d.setTextColor(120);
+    d.text(`Page ${i} / ${pages}`, PW - 12, PH - 8, { align: 'right' });
+    d.setTextColor(0);
+  }
+
+  d.save(`payments_${ym}_${view}.pdf`);
 }
 
 /* ============================== DEVELOPER: one student's payment history page ==============================
