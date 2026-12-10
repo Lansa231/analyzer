@@ -4065,15 +4065,18 @@ async function tabPaymentsAdmin(flash) {
   }
 }
 
-/* ============================== DEVELOPER: upload log ============================== */
+/*─────────────────────────────────────────────────────────────────────────
+   PART 1 — REPLACE the whole  function paymentLogCard({ items, host }) { ... }
+   with this one.
+   ────────────────────────────────────────────────────────────────────────── */
 function paymentLogCard({ items, host }) {
   const list = items.slice(0, 30);
   host.innerHTML = `<div class="card">
     <h2><i data-lucide="history"></i> Upload log</h2>
-    <p class="sub" style="margin:0 0 8px">Every Excel upload that was confirmed, newest first. The files themselves are not stored.</p>
+    <p class="sub" style="margin:0 0 8px">Every confirmed Excel upload, newest first. Click a row to see the students that were in it. The Excel files themselves are not stored.</p>
     ${list.length ? `<div class="tbl-wrap"><table>
-      <tr><th>Date</th><th>Uploaded by</th><th>Month</th><th>Class</th><th>File</th><th>Marked paid</th><th>New students</th><th>Already paid</th><th>Rows skipped</th></tr>
-      ${list.map(e => `<tr>
+      <tr><th>Date</th><th>Uploaded by</th><th>Month</th><th>Class</th><th>File</th><th>Marked paid</th><th>New students</th><th>Already paid</th><th>Rows skipped</th><th></th></tr>
+      ${list.map(e => `<tr data-lg="${esc(e.id || '')}" style="cursor:pointer">
         <td class="mono">${esc(e.at ? new Date(e.at).toLocaleString() : '—')}</td>
         <td>${esc(e.by || '—')}</td>
         <td><b>${esc(e.month ? ymLabel(e.month) : '—')}</b></td>
@@ -4083,12 +4086,93 @@ function paymentLogCard({ items, host }) {
         <td>${Number(e.created) ? `<span class="pill brand">${Number(e.created)}</span>` : '0'}</td>
         <td>${Number(e.already) || 0}</td>
         <td>${Number(e.unusable) || 0}</td>
+        <td style="text-align:right"><button type="button" class="btn btn-ghost btn-sm">View list</button></td>
       </tr>`).join('')}
     </table></div>
     ${items.length > list.length ? `<p class="sub" style="margin-top:8px">Showing the latest ${list.length} of ${items.length}.</p>` : ''}`
     : '<p class="sub">No uploads yet. Confirmed Excel uploads will be listed here.</p>'}
+    <div id="lgDetail" style="scroll-margin-top:80px"></div>
   </div>`;
+
+  const detail = host.querySelector('#lgDetail');
+  const STATUS = {
+    paid:    '<span class="pill good">Marked paid</span>',
+    new:     '<span class="pill brand">New student</span>',
+    already: '<span class="pill warn">Already paid</span>'
+  };
+
+  const openDetail = async id => {
+    const e = items.find(x => x.id === id);
+    if (!e || !detail) return;
+    host.querySelectorAll('[data-lg]').forEach(r => { r.style.background = r.dataset.lg === id ? 'var(--brand-soft)' : ''; });
+    detail.innerHTML = '<p class="sub" style="margin-top:16px">Loading…</p>';
+    detail.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    try {
+      const d = await getDoc(doc(db, 'settings', 'paymentUpload_' + id));
+      const when = e.at ? new Date(e.at).toLocaleString() : '';
+      const title = `${e.month ? ymLabel(e.month) : 'Upload'}${when ? ' · ' + when : ''}${e.file ? ' · ' + e.file : ''}`;
+      const wrap = inner => `<div style="margin-top:18px;padding-top:16px;border-top:1px solid var(--line)">${inner}</div>`;
+
+      if (!d.exists()) {
+        detail.innerHTML = wrap(`
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+            <h2 style="margin:0;font-size:1rem">${esc(title)}</h2>
+            <button type="button" class="btn btn-ghost btn-sm" id="lgClose">✕ Close</button></div>
+          <p class="sub" style="margin-top:10px">The student list wasn't saved for this upload. It was uploaded before the list feature was added, so only the counts are available.</p>`);
+        detail.querySelector('#lgClose').onclick = closeDetail;
+        return;
+      }
+
+      const data = d.data();
+      const month = data.month || e.month;
+      const all = (data.students || []).slice().sort((a, b) => String(a.n || '').localeCompare(String(b.n || '')));
+      const unusable = data.unusable || [];
+      const nNew = all.filter(x => x.s === 'new').length;
+      const nAlready = all.filter(x => x.s === 'already').length;
+
+      detail.innerHTML = wrap(`
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+          <h2 style="margin:0;font-size:1rem"><i data-lucide="users"></i> ${esc(title)}</h2>
+          <button type="button" class="btn btn-ghost btn-sm" id="lgClose">✕ Close</button></div>
+        <p class="sub" style="margin:8px 0 10px"><b>${all.length}</b> student${all.length === 1 ? '' : 's'} in this file · ${all.length - nAlready} marked paid (${nNew} new) · ${nAlready} already paid</p>
+        <input id="lgQ" placeholder="Search this list by name, barcode or center" autocomplete="off">
+        <div id="lgRows" style="margin-top:12px"></div>
+        ${unusable.length ? `<details style="margin-top:12px"><summary class="sub" style="cursor:pointer;margin:0">Show ${unusable.length} row${unusable.length === 1 ? '' : 's'} that could not be used</summary>
+          <div class="err" style="max-height:160px;overflow-y:auto">${unusable.map(esc).join('<br>')}</div></details>` : ''}
+        <p class="hint">This is a snapshot from the time of the upload. Payments removed later are not reflected here.</p>`);
+
+      const drawRows = () => {
+        const q = ($("#lgQ").value || '').trim().toUpperCase();
+        const rows = q ? all.filter(x =>
+          String(x.n || '').toUpperCase().includes(q) || String(x.b || '').toUpperCase().includes(q) || String(x.c || '').toUpperCase().includes(q)) : all;
+        $("#lgRows").innerHTML = rows.length ? `<div class="tbl-wrap" style="max-height:420px;overflow-y:auto"><table>
+          <tr><th>#</th><th>Student</th><th>Barcode</th><th>Paid month</th><th>Center</th><th>Status</th></tr>
+          ${rows.map((x, i) => `<tr>
+            <td>${i + 1}</td>
+            <td><b>${esc(x.n || '—')}</b></td>
+            <td class="mono">${esc(x.b || '—')}</td>
+            <td>${esc(month ? ymLabel(month) : '—')}</td>
+            <td>${esc(x.c || '—')}</td>
+            <td>${STATUS[x.s] || ''}</td>
+          </tr>`).join('')}
+        </table></div>` : '<p class="sub">No student matches that search.</p>';
+      };
+      $("#lgQ").oninput = drawRows;
+      detail.querySelector('#lgClose').onclick = closeDetail;
+      drawRows();
+    } catch (err) {
+      detail.innerHTML = `<div class="err" style="margin-top:16px">${esc(friendly(err))}</div>`;
+    }
+  };
+
+  const closeDetail = () => {
+    if (detail) detail.innerHTML = '';
+    host.querySelectorAll('[data-lg]').forEach(r => { r.style.background = ''; });
+  };
+
+  host.querySelectorAll('[data-lg]').forEach(r => r.onclick = () => openDetail(r.dataset.lg));
 }
+
 
 /* ============================== DEVELOPER: paid / not-paid list + search ============================== */
 function paymentListCard({ students, pending, host }) {
@@ -4440,13 +4524,30 @@ function paymentUploadCard({ students, host, onDone }) {
           done += Math.min(10, items.length - i);
         }
 
-        // write the upload log entry (newest first, keep the latest 200)
+    /* ──────────────────────────────────────────────────────────────────────────
+   PART 2 — inside  function paymentUploadCard(...)  find the block that starts
+   with the comment  // write the upload log entry  and ends with
+   } catch (_) { logOk = false; }
+   and REPLACE that whole block with this one.
+   ────────────────────────────────────────────────────────────────────────── */
+
+        // save the list of students in this upload, then the log entry (newest first, keep the latest 200)
         let logOk = true;
+        const logId = Date.now().toString(36);
+        const logAt = Date.now();
+        try {
+          const mk = (s, st) => ({ k: skeyOf(s), n: s.fullName || '', b: s.barcode || '', c: s.center || '', s: st });
+          const students = items.map(s => mk(s, s._new ? 'new' : 'paid'))
+            .concat(all.filter(s => already.has(skeyOf(s) + '_' + ym)).map(s => mk(s, 'already')));
+          await setDoc(doc(db, 'settings', 'paymentUpload_' + logId), {
+            month: ym, cls, file: fileName, at: logAt, students, unusable: un.slice(0, 200)
+          });
+        } catch (_) { logOk = false; }
         try {
           const lg = await getDoc(doc(db, 'settings', 'paymentUploads')).catch(() => null);
           const prev = lg && lg.exists() ? (lg.data().items || []) : [];
           const entry = {
-            id: Date.now().toString(36), at: Date.now(),
+            id: logId, at: logAt,
             by: profile.fullName || '', byUid: user.uid,
             month: ym, cls, file: fileName,
             marked: done, created: newList.length, already: skipped, unusable: un.length
