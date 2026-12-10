@@ -711,13 +711,14 @@ function route(){
   killCharts();
   window.closeYtPlayer?.(); 
    document.body.classList.remove('has-side');   
-  const r = location.hash.startsWith('#/student/') ? 'studentView' : location.hash.startsWith('#/examiner-view/') ? 'examinerView' : (routes()[location.hash] || 'landing');
+ const r = location.hash.startsWith('#/student/') ? 'studentView' : location.hash.startsWith('#/examiner-view/') ? 'examinerView' : location.hash.startsWith('#/payment-history/') ? 'payHistory' : (routes()[location.hash] || 'landing');
   if(role==='examiner' && ['stuDash','teacherDash','studentView','examinerView'].includes(r)) return go('#/examiner/dashboard');
   if(r==='stuDash' && !(user && role==='student')) return go('#/login');
   if(r==='teacherDash' && !(user && role==='teacher')) return go('#/teacher');
   if(r==='examinerDash' && !(user && role==='examiner')) return go('#/examiner');
   if(r==='studentView' && !(user && role==='teacher' && (profile.isAdmin||profile.verified===true))) return go('#/teacher');
   if(r==='examinerView' && !(user && role==='teacher' && profile.isAdmin)) return go('#/teacher');
+  if(r==='payHistory' && !(user && role==='teacher' && profile.isAdmin)) return go('#/teacher');
   if(['landing','login','signup','forgot'].includes(r) && user && role==='student') return go('#/dashboard');
   if(['login','signup','forgot'].includes(r) && user && role==='teacher') return go('#/teacher/dashboard');
   if(['login','signup','forgot'].includes(r) && user && role==='examiner') return go('#/examiner/dashboard');
@@ -731,7 +732,7 @@ function route(){
   app.classList.toggle('landing-wide', r==='landing');
   const sf=document.getElementById('siteFoot'); if(sf) sf.style.display = (r==='landing')?'none':'';
   { const fail=e=>{ busy(false); app.innerHTML=`<div class="card" style="max-width:560px;margin:28px auto"><h2><i data-lucide="alert-triangle"></i> Something went wrong</h2><div class="err">${esc(friendly(e))}</div><p class="sub" style="margin-top:8px">Technical detail: ${esc(e&&e.message||String(e))}</p><button class="btn btn-primary" onclick="location.reload()" style="width:auto">Reload</button></div>`; };
-    try{ const out=({landing,login,signup,forgot,stuDash,teacherAuth,teacherDash,studentView,contact,examinerAuth,examinerDash,examinerView,approverAuth,approverDash})[r](); if(out&&out.catch) out.catch(fail); }catch(e){ fail(e); } }
+    try{ const out=({landing,login,signup,forgot,stuDash,teacherAuth,teacherDash,studentView,contact,examinerAuth,examinerDash,examinerView,approverAuth,approverDash,payHistory})[r](); if(out&&out.catch) out.catch(fail); }catch(e){ fail(e); } }
   try{ document.dispatchEvent(new CustomEvent('ca:view',{detail:{name:r}})); }catch(e){}
   window.scrollTo(0,0);
 }
@@ -786,7 +787,7 @@ function renderHdr(r){
   } else {
     nav.innerHTML = '';
   }
-  if(user && (r==='stuDash'||r==='teacherDash'||r==='studentView'||r==='examinerDash'||r==='examinerView')){
+  if(user && (r==='stuDash'||r==='teacherDash'||r==='studentView'||r==='examinerDash'||r==='examinerView'||r==='payHistory')){
     const roleLabel = role==='teacher'  ? (profile&&profile.isAdmin?'<i data-lucide="wrench"></i>':'<i data-lucide="users"></i> Teacher')
                     : role==='examiner' ? '<i data-lucide="clipboard-list"></i> Examiner'                     : role==='approver' ? '<i data-lucide="credit-card"></i> Payment Approver'
                     : '<i data-lucide="graduation-cap"></i> Student';
@@ -3160,13 +3161,14 @@ papersAll.forEach(p=>{
     app.innerHTML=`${back}<div id="svEditBox"></div>
     <div class="card"><div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;align-items:center">
       <div><b style="font-size:1.15rem"><i data-lucide="graduation-cap"></i> ${esc(s.fullName)}</b>${s.signedUp?'':' <span class="sub" style="display:inline">· has not signed up</span>'}</div>
-      <div>${adm?`<button class="btn btn-ghost btn-sm" id="svEdit"><i data-lucide="pencil"></i> Edit</button> `:''}<button class="btn btn-danger btn-sm" id="svDel">Remove student</button></div></div>
+      <div>${adm?`<button class="btn btn-ghost btn-sm" id="svPay"><i data-lucide="banknote"></i> Payment history</button> <button class="btn btn-ghost btn-sm" id="svEdit"><i data-lucide="pencil"></i> Edit</button> `:''}<button class="btn btn-danger btn-sm" id="svDel">Remove student</button></div></div>
       <div style="display:flex;gap:20px;flex-wrap:wrap;margin-top:12px">${info('NIC',s.nic)}${info('Barcode',s.barcode)}${info('Gender',s.gender)}${info('Batch',batch)}${info('Center',s.center)}${info('Mobile',s.mobile)}${info('WhatsApp',s.whatsapp)}${info('School',s.school)}${info('Email',s.email)}${info('Paid via',s.payMethod)}</div></div>
     ${rows.length?`<div class="card"><h2><i data-lucide="trending-up"></i> Progress</h2><canvas id="svC"></canvas></div>
     <div class="card"><h2><i data-lucide="file-text"></i> Paper-by-paper</h2><div class="tbl-wrap"><table><tr><th>Date</th><th>Paper</th><th>Marks</th><th>%</th><th>Grade</th><th>Rank</th><th>Status</th></tr>
     ${rows.map(r=>`<tr><td class="mono">${esc(r.p.date||'—')}</td><td>${esc(r.p.title)}</td><td class="mono"><b>${r.m}</b> / ${r.p.max}</td><td><span class="pill ${gCls(r.pc)}">${r.pc}%</span></td><td><span class="pill ${gCls(r.pc)}">${grade(r.pc)}</span></td><td>${r.rank} / ${r.n}</td><td>${r.p.published?'Published':'Hidden'}</td></tr>`).join('')}</table></div></div>`
     :'<div class="card"><p class="sub">No marks entered for this student yet.</p></div>'}`;
        if(rows.length) lazyChart('sv', $("#svC"), () => ({type:'line',data:{labels:rows.map(r=>r.p.title),datasets:[{label:'Score %',data:rows.map(r=>r.pc),borderColor:'#0369a1',backgroundColor:'rgba(3,105,161,.12)',fill:true,tension:.35,pointRadius:5,pointBackgroundColor:'#06b6d4'}]},options:{scales:{y:{min:0,max:100}}}}));
+    if($("#svPay")) $("#svPay").onclick = () => go('#/payment-history/' + encodeURIComponent(nic));
     if($("#svEdit")) $("#svEdit").onclick = () => s.signedUp   ? studentEditCard($("#svEditBox"), s, true, () => studentView())   : pendingEditCard($("#svEditBox"), nic, s, () => studentView());
     $("#svDel").onclick=async()=>{
       if(!confirm('Remove this student? Their marks will be deleted.')) return;
@@ -4002,20 +4004,244 @@ async function examinerView(){
     render();
   }catch(e){ app.innerHTML = `${back}<div class="card"><div class="err">${esc(friendly(e))}</div></div>`; }
 }
-async function tabPaymentsAdmin(){
+/* ============================================================================
+   PAYMENTS UPDATE — paste into the <script type="module"> in index.html
+
+   1. DELETE your old   async function tabPaymentsAdmin(){ ... }
+   2. DELETE your old   function paymentUploadCard({ students, host }) { ... }
+   3. Paste EVERYTHING below in their place (same spot in the file).
+   4. Then make the 4 small edits listed in the chat reply
+      (route(), renderHdr(), and the button in studentView()).
+   ========================================================================== */
+
+/* ---------- small helper: add n months to "YYYY-MM" ---------- */
+const ymAdd = (ym, n) => {
+  const [y, m] = String(ym).split('-').map(Number);
+  const d = new Date(y, m - 1 + n, 1);
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+};
+
+/* ============================== DEVELOPER: Payments tab ============================== */
+async function tabPaymentsAdmin(flash) {
   $("#tabBody").innerHTML = '<div class="card"><p class="sub">Loading…</p></div>';
   try {
-    const ss = await getDocs(collection(db,'students'));
+    const [ss, ps] = await Promise.all([
+      getDocs(collection(db, 'students')),
+      getDocs(collection(db, 'pending')).catch(() => null)
+    ]);
     const students = ss.docs.map(d => ({ id: d.id, ...d.data() }));
-    $("#tabBody").innerHTML = '<div id="payUp"></div><div id="payMain"></div>';
-    paymentUploadCard({ students, host: $("#payUp") });
-    approverPayments({ students, host: $("#payMain") });
-  } catch(e) {
+    const pending  = ps ? ps.docs.map(d => ({ id: d.id, ...d.data() })) : [];
+    // "not signed up yet" students, shaped like students so the lookups work for them too
+    const pendAsStu = pending.map(p => ({ ...p, skey: p.id, signedUp: false }));
+    const everyone  = students.concat(pendAsStu);
+
+    $("#tabBody").innerHTML =
+      (typeof flash === 'string' && flash ? `<div class="ok" style="margin:0 0 16px">${esc(flash)}</div>` : '') +
+      '<div id="payList"></div><div id="payUp"></div><div id="payMain"></div>';
+
+    paymentListCard({ students, pending, host: $("#payList") });
+    paymentUploadCard({ students: everyone, host: $("#payUp"), onDone: msg => tabPaymentsAdmin(msg) });
+    approverPayments({ students: everyone, host: $("#payMain") });
+  } catch (e) {
     $("#tabBody").innerHTML = `<div class="card"><div class="err">${esc(friendly(e))}</div></div>`;
   }
 }
-  /* ============================== DEVELOPER: bulk mark as paid from Excel ============================== */
-function paymentUploadCard({ students, host }) {
+
+/* ============================== DEVELOPER: paid / not-paid list + search ============================== */
+function paymentListCard({ students, pending, host }) {
+  // everyone we know about: signed-up students + students who haven't signed up yet
+  const seen = new Map();
+  students.forEach(s => {
+    const k = skeyOf(s);
+    if (k) seen.set(k, { key: k, name: s.fullName || '', barcode: s.barcode || '', nic: s.nic || '', center: s.center || '', batch: s.batch || BATCHES[0], signedUp: true });
+  });
+  pending.forEach(p => {
+    const k = String(p.id || '').toUpperCase();
+    if (k && !seen.has(k)) seen.set(k, { key: k, name: p.fullName || '', barcode: p.barcode || '', nic: p.nic || '', center: p.center || '', batch: p.batch || BATCHES[0], signedUp: false });
+  });
+  const roster = [...seen.values()];
+  const centerList = [...new Set(roster.map(r => r.center).filter(Boolean))].sort();
+
+  const st = { ym: ymNow(), view: 'paid', q: '', batch: 'All', center: 'All' };
+  let paidMap = new Map();   // studentKey -> payment record for the selected month
+  const VIEWS = [['paid', 'Paid'], ['unpaid', 'Not paid'], ['all', 'All']];
+
+  host.innerHTML = `<div class="card">
+    <h2><i data-lucide="list-checks"></i> Monthly payment list</h2>
+    <p class="sub" style="margin:0 0 8px">See who has paid for a month, who hasn't, or search one student to check.</p>
+    <div class="row">
+      <div><label style="margin-top:0">Month</label>
+        <select id="plM">${ymOptions().map(m => `<option value="${m}"${m === st.ym ? ' selected' : ''}>${esc(ymLabel(m))}</option>`).join('')}</select></div>
+      <div><label style="margin-top:0">Batch</label>
+        <select id="plB"><option>All</option>${BATCHES.map(b => `<option>${esc(b)}</option>`).join('')}</select></div>
+      <div><label style="margin-top:0">Center</label>
+        <select id="plC"><option>All</option>${centerList.map(c => `<option>${esc(c)}</option>`).join('')}</select></div>
+      <div style="flex:2;min-width:220px"><label style="margin-top:0">Search student</label>
+        <input id="plQ" placeholder="Name, barcode or NIC" autocomplete="off"></div>
+    </div>
+    <div class="tabs" id="plTabs" style="margin:16px 0 0">
+      ${VIEWS.map(([v, l]) => `<button type="button" data-plv="${v}" class="${v === st.view ? 'active' : ''}">${l}</button>`).join('')}
+    </div>
+    <div id="plOut"></div>
+  </div>`;
+
+  const draw = () => {
+    const out = $("#plOut"); if (!out) return;
+    const q = st.q.trim().toUpperCase();
+
+    // one row per student, plus paid records whose student no longer exists
+    const rows = new Map();
+    roster.forEach(r => rows.set(r.key, { ...r, pay: paidMap.get(r.key) || null }));
+    paidMap.forEach((p, k) => {
+      if (!rows.has(k)) rows.set(k, { key: k, name: p.name || k, barcode: p.barcode || '', nic: '', center: p.center || '', batch: p.batch || '', signedUp: null, pay: p });
+    });
+
+    let list = [...rows.values()].filter(r =>
+      (st.batch === 'All' || r.batch === st.batch) && (st.center === 'All' || r.center === st.center));
+    const total = list.length;
+    const paidN = list.filter(r => r.pay).length;
+
+    if (q) list = list.filter(r =>
+      String(r.name).toUpperCase().includes(q) || String(r.barcode).toUpperCase().includes(q) ||
+      String(r.nic).toUpperCase().includes(q) || String(r.key).toUpperCase().includes(q));
+    if (st.view === 'paid')   list = list.filter(r => r.pay);
+    if (st.view === 'unpaid') list = list.filter(r => !r.pay);
+    list.sort((a, b) => String(a.name).localeCompare(String(b.name)));
+
+    const MAX = 500, shown = list.slice(0, MAX);
+    out.innerHTML = `
+      <div class="grid g4" style="margin:16px 0">
+        <div class="stat"><div class="num">${paidN}</div><div class="lbl">Paid · ${esc(ymLabel(st.ym))}</div></div>
+        <div class="stat"><div class="num">${total - paidN}</div><div class="lbl">Not paid</div></div>
+        <div class="stat"><div class="num">${total}</div><div class="lbl">Students (this filter)</div></div>
+      </div>
+      ${shown.length ? `<div class="tbl-wrap"><table>
+        <tr><th>#</th><th>Name</th><th>Barcode</th><th>Center</th><th>Batch</th><th>Status</th><th>Class</th><th>Marked</th><th></th></tr>
+        ${shown.map((r, i) => `<tr>
+          <td>${i + 1}</td>
+          <td><b>${esc(r.name)}</b>${r.signedUp === false ? ' <span class="sub" style="display:inline">(not signed up)</span>' : ''}</td>
+          <td class="mono">${esc(r.barcode || '—')}</td>
+          <td>${esc(r.center || '—')}</td>
+          <td>${esc(r.batch || '—')}</td>
+          <td>${r.pay ? '<span class="pill good">Paid</span>' : '<span class="pill bad">Not paid</span>'}</td>
+          <td>${esc((r.pay && r.pay.cls) || '—')}</td>
+          <td class="mono">${r.pay && r.pay.at ? esc(new Date(r.pay.at).toLocaleDateString()) : '—'}${r.pay && r.pay.by ? `<div class="sub" style="margin:2px 0 0;font-size:.68rem">by ${esc(r.pay.by)}</div>` : ''}</td>
+          <td style="text-align:right"><a class="btn btn-ghost btn-sm" href="#/payment-history/${encodeURIComponent(r.key)}"><i data-lucide="history"></i> History</a></td>
+        </tr>`).join('')}
+      </table></div>
+      ${list.length > MAX ? `<p class="sub" style="margin-top:8px">Showing the first ${MAX} of ${list.length}. Use the search or filters to narrow down.</p>` : ''}`
+      : `<p class="sub">${q ? 'No student matches that search.' : 'Nobody to show here.'}</p>`}`;
+  };
+
+  const load = async () => {
+    busy(true);
+    try {
+      const snap = await getDocs(query(collection(db, 'payments'), where('month', '==', st.ym)));
+      paidMap = new Map();
+      snap.docs.forEach(d => {
+        const p = d.data();
+        if (p.paid === false) return;
+        const k = String(p.nic || d.id.replace(/_\d{4}-\d{2}$/, '')).toUpperCase();
+        paidMap.set(k, p);
+      });
+      draw();
+    } catch (e) { $("#plOut").innerHTML = `<div class="err">${esc(friendly(e))}</div>`; }
+    busy(false);
+  };
+
+  $("#plM").onchange = e => { st.ym = e.target.value; load(); };
+  $("#plB").onchange = e => { st.batch = e.target.value; draw(); };
+  $("#plC").onchange = e => { st.center = e.target.value; draw(); };
+  $("#plQ").oninput  = e => { st.q = e.target.value; draw(); };
+  document.querySelectorAll('[data-plv]').forEach(b => b.onclick = () => {
+    st.view = b.dataset.plv;
+    document.querySelectorAll('[data-plv]').forEach(x => x.classList.toggle('active', x === b));
+    draw();
+  });
+  load();
+}
+
+/* ============================== DEVELOPER: one student's payment history page ==============================
+   URL: #/payment-history/<student key>   (opened by the "Payment history" button in student details) */
+async function payHistory() {
+  const key = decodeURIComponent(location.hash.slice('#/payment-history/'.length)).toUpperCase();
+  const back = `<p><a href="#/student/${encodeURIComponent(key)}">← Back to student details</a></p>`;
+  app.innerHTML = `${back}<div class="card"><p class="sub">Loading…</p></div>`;
+  try {
+    // find the student (same lookup order as studentView)
+    let s = null;
+    try {
+      const nd = await getDoc(doc(db, 'nics', key));
+      if (nd.exists()) { const sd = await getDoc(doc(db, 'students', nd.data().uid)); if (sd.exists()) s = sd.data(); }
+      if (!s) {
+        const bd = await getDoc(doc(db, 'barcodes', key.startsWith('BC') ? key.slice(2) : key));
+        if (bd.exists()) { const sd = await getDoc(doc(db, 'students', bd.data().uid)); if (sd.exists()) s = sd.data(); }
+      }
+      if (!s) { const pd = await getDoc(doc(db, 'pending', key)); if (pd.exists()) s = pd.data(); }
+    } catch (_) {}
+
+    const snap = await getDocs(query(collection(db, 'payments'), where('nic', '==', key)));
+    const recs = snap.docs.map(d => d.data()).filter(p => p.paid !== false && p.month);
+    if (!s && !recs.length) { app.innerHTML = `${back}<div class="card"><p class="sub">Student not found.</p></div>`; return; }
+
+    const byMonth = {};
+    recs.forEach(r => { byMonth[r.month] = r; });
+    const paidMonths = Object.keys(byMonth).sort();
+    const last = paidMonths.length ? byMonth[paidMonths[paidMonths.length - 1]] : {};
+    const now = ymNow();
+
+    // month range: last 6 months, stretched to cover every paid month
+    let start = ymAdd(now, -5); if (paidMonths[0] && paidMonths[0] < start) start = paidMonths[0];
+    let end = now;              if (paidMonths.length && paidMonths[paidMonths.length - 1] > end) end = paidMonths[paidMonths.length - 1];
+    const months = [];
+    for (let m = start; m <= end; m = ymAdd(m, 1)) months.push(m);
+    months.reverse();
+
+    const name = (s && s.fullName) || last.name || key;
+    const info = (k, v) => `<div><span class="sub">${k}</span><br><b>${esc(v || '—')}</b></div>`;
+
+    app.innerHTML = `${back}
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;align-items:center">
+          <div><b style="font-size:1.15rem"><i data-lucide="banknote"></i> ${esc(name)} — Payment history</b></div>
+          <a class="btn btn-ghost btn-sm" href="#/student/${encodeURIComponent(key)}"><i data-lucide="user"></i> Student details</a>
+        </div>
+        <div style="display:flex;gap:20px;flex-wrap:wrap;margin-top:12px">
+          ${info('Barcode', (s && s.barcode) || last.barcode)}${info('NIC', s && s.nic)}${info('Batch', (s && s.batch) || last.batch)}
+          ${info('Center', (s && s.center) || last.center)}${info('Mobile', s && s.mobile)}${info('Paid via', s && s.payMethod)}
+        </div>
+      </div>
+      <div class="grid g4" style="margin-bottom:20px">
+        <div class="stat"><div class="num">${paidMonths.length}</div><div class="lbl">Months paid</div></div>
+        <div class="stat"><div class="num">${paidMonths.length ? esc(ymLabel(paidMonths[paidMonths.length - 1])) : '—'}</div><div class="lbl">Latest paid month</div></div>
+        <div class="stat"><div class="num">${byMonth[now] ? '✅' : '❌'}</div><div class="lbl">${esc(ymLabel(now))}</div></div>
+      </div>
+      <div class="card"><h2><i data-lucide="history"></i> Month by month</h2>
+        <div class="tbl-wrap"><table>
+          <tr><th>Month</th><th>Status</th><th>Class</th><th>Marked by</th><th>Date marked</th></tr>
+          ${months.map(m => {
+            const r = byMonth[m];
+            const upcoming = !r && m > now;
+            return `<tr>
+              <td><b>${esc(ymLabel(m))}</b></td>
+              <td>${r ? '<span class="pill good">Paid</span>' : upcoming ? '<span class="pill">Upcoming</span>' : '<span class="pill bad">Not paid</span>'}</td>
+              <td>${esc((r && r.cls) || '—')}</td>
+              <td>${esc((r && r.by) || '—')}</td>
+              <td class="mono">${r && r.at ? esc(new Date(r.at).toLocaleString()) : '—'}</td>
+            </tr>`;
+          }).join('')}
+        </table></div>
+        <p class="sub" style="margin-top:10px">Shows the last 6 months, and every month this student has paid for.</p>
+      </div>`;
+  } catch (e) { app.innerHTML = `${back}<div class="card"><div class="err">${esc(friendly(e))}</div></div>`; }
+}
+
+/* ============================== DEVELOPER: bulk mark as paid from Excel ==============================
+   Rows that match a student (barcode / NIC) are marked paid.
+   Rows that match nobody but contain an 8-character barcode AND a name get a new
+   "not signed up yet" student record, and are marked paid. When that student later
+   signs up with the same barcode, the payment is already linked to them. */
+function paymentUploadCard({ students, host, onDone }) {
   const ALL_CLASSES = [...new Set(Object.values(CLASS_OPTS).flat())];
   const cur = ymNow();
 
@@ -4030,21 +4256,32 @@ function paymentUploadCard({ students, host }) {
 
   host.innerHTML = `<div class="card">
     <h2><i data-lucide="upload"></i> Bulk mark as paid (Excel)</h2>
-    <p class="sub" style="margin:0 0 8px">Upload a sheet of students who paid for a month. Each row just needs the student's <b>barcode</b> or <b>NIC</b> (any column). Other columns are ignored.</p>
+    <p class="sub" style="margin:0 0 8px">Upload a sheet of students who paid for a month. Each row needs the student's <b>barcode</b> (or NIC) and, for students with no account yet, their <b>name</b>. Other columns are ignored.</p>
     <div class="row">
       <div><label style="margin-top:0">Month</label>
         <select id="puM">${ymOptions().map(m => `<option value="${m}"${m === cur ? ' selected' : ''}>${esc(ymLabel(m))}</option>`).join('')}</select></div>
       <div><label style="margin-top:0">Class</label>
         <select id="puC"><option value="">— not specified —</option>${ALL_CLASSES.map(c => `<option>${esc(c)}</option>`).join('')}</select></div>
-      <div style="flex:2;min-width:220px"><label style="margin-top:0">Excel / CSV file</label>
+    </div>
+    <div class="row" style="margin-top:6px">
+      <div><label>Batch for NEW students</label>
+        <select id="puB">${BATCHES.map(b => `<option>${esc(b)}</option>`).join('')}</select></div>
+      <div><label>Center for NEW students</label>
+        <select id="puCt"><option value="">— none —</option></select></div>
+      <div style="flex:2;min-width:220px"><label>Excel / CSV file</label>
         <input id="puF" type="file" accept=".xlsx,.xls,.csv"></div>
     </div>
     <div class="btn-row" style="margin-top:10px"><button type="button" class="btn btn-ghost btn-sm" id="puTpl"><i data-lucide="download"></i> Download template</button></div>
     <div id="puOut"></div>
   </div>`;
 
+  getLists().then(L => {
+    const el = $("#puCt"); if (!el) return;
+    el.innerHTML = '<option value="">— none —</option>' + L.centers.map(c => `<option>${esc(c)}</option>`).join('');
+  });
+
   const out = $("#puOut");
-  let parsed = null;   // { matched: Map(skey -> student), unmatched: [text] }
+  let parsed = null;   // { matched: Map(skey -> student), creates: Map(barcode -> {barcode,name}), unmatched: [text] }
 
   $("#puTpl").onclick = async () => {
     await LIBS.xlsx();
@@ -4053,58 +4290,93 @@ function paymentUploadCard({ students, host }) {
     XLSX.writeFile(wb, 'paid-students-template.xlsx');
   };
 
+  // an 8-character barcode that has at least one digit (so words like "Students" are not mistaken for one)
+  const pickBarcode = cells => {
+    for (const c of cells) {
+      const v = c.toUpperCase().replace(/\s/g, '');
+      if (BC_RE.test(v) && /\d/.test(v)) return v;
+    }
+    return null;
+  };
+  // the longest cell that looks like a name (has letters, no digits)
+  const pickName = (cells, bc) => cells
+    .filter(c => c.toUpperCase().replace(/\s/g, '') !== bc && c.length >= 3 && !/\d/.test(c) && /[A-Za-z\u0D80-\u0DFF]/.test(c))
+    .sort((a, b) => b.length - a.length)[0] || '';
+
   const preview = async () => {
     if (!parsed) return;
-    const ym = $("#puM").value;
+    const ym = $("#puM").value, batchNew = $("#puB").value, centerNew = $("#puCt").value;
+
     // who is already marked paid for this month (one query)
     const already = new Set();
     try {
       const q = await getDocs(query(collection(db, 'payments'), where('month', '==', ym)));
       q.docs.forEach(d => { if (d.data().paid !== false) already.add(d.id); });
     } catch (_) {}
+
     const all = [...parsed.matched.values()];
     const toMark = all.filter(s => !already.has(skeyOf(s) + '_' + ym));
     const skipped = all.length - toMark.length;
+    const newList = [...parsed.creates.values()].map(c => ({
+      _new: true, skey: 'BC' + c.barcode, fullName: c.name, barcode: c.barcode, center: centerNew, batch: batchNew
+    }));
     const un = parsed.unmatched;
+    const count = toMark.length + newList.length;
 
     out.innerHTML = `
       <div class="grid g4" style="margin-top:14px">
-        <div class="stat"><div class="num">${toMark.length}</div><div class="lbl">Will be marked paid</div></div>
+        <div class="stat"><div class="num">${toMark.length}</div><div class="lbl">Existing students to mark paid</div></div>
+        <div class="stat"><div class="num">${newList.length}</div><div class="lbl">New students to create</div></div>
         <div class="stat"><div class="num">${skipped}</div><div class="lbl">Already paid</div></div>
-        <div class="stat"><div class="num">${un.length}</div><div class="lbl">Rows not matched</div></div>
+        <div class="stat"><div class="num">${un.length}</div><div class="lbl">Rows not usable</div></div>
       </div>
-      ${toMark.length ? `<div class="tbl-wrap" style="margin-top:12px;max-height:280px;overflow-y:auto"><table>
+      ${toMark.length ? `<div class="tbl-wrap" style="margin-top:12px;max-height:240px;overflow-y:auto"><table>
         <tr><th>#</th><th>Name</th><th>Barcode</th><th>Center</th><th>Batch</th></tr>
-        ${toMark.map((s, i) => `<tr><td>${i + 1}</td><td><b>${esc(s.fullName || '')}</b></td><td class="mono">${esc(s.barcode || '—')}</td><td>${esc(s.center || '—')}</td><td>${esc(s.batch || '')}</td></tr>`).join('')}
+        ${toMark.map((s, i) => `<tr><td>${i + 1}</td><td><b>${esc(s.fullName || '')}</b>${s.signedUp === false ? ' <span class="sub" style="display:inline">(not signed up)</span>' : ''}</td><td class="mono">${esc(s.barcode || '—')}</td><td>${esc(s.center || '—')}</td><td>${esc(s.batch || '')}</td></tr>`).join('')}
       </table></div>` : ''}
-      ${un.length ? `<details style="margin-top:12px"><summary class="sub" style="cursor:pointer;margin:0">Show ${un.length} unmatched row${un.length === 1 ? '' : 's'}</summary>
+      ${newList.length ? `<h2 style="margin:16px 0 8px;font-size:.95rem"><i data-lucide="user-plus"></i> New student records (no account yet) — ${esc(batchNew)}${centerNew ? ' · ' + esc(centerNew) : ''}</h2>
+        <div class="tbl-wrap" style="max-height:240px;overflow-y:auto"><table>
+        <tr><th>#</th><th>Name</th><th>Barcode</th></tr>
+        ${newList.map((s, i) => `<tr><td>${i + 1}</td><td><b>${esc(s.fullName)}</b></td><td class="mono">${esc(s.barcode)}</td></tr>`).join('')}
+      </table></div>
+      <p class="hint">These students can sign up later with the same barcode and their payment will already be there.</p>` : ''}
+      ${un.length ? `<details style="margin-top:12px"><summary class="sub" style="cursor:pointer;margin:0">Show ${un.length} row${un.length === 1 ? '' : 's'} that could not be used</summary>
         <div class="err" style="max-height:160px;overflow-y:auto">${un.map(esc).join('<br>')}</div></details>` : ''}
-      ${toMark.length ? `<button class="btn btn-primary" id="puGo" style="width:auto">Confirm — mark ${toMark.length} as paid for ${esc(ymLabel(ym))}</button>` : '<div class="hint">Nothing new to mark.</div>'}
+      ${count ? `<button class="btn btn-primary" id="puGo" style="width:auto">Confirm — mark ${count} as paid for ${esc(ymLabel(ym))}${newList.length ? ` (creates ${newList.length} new)` : ''}</button>` : '<div class="hint">Nothing new to mark.</div>'}
       <div id="puMsg"></div>`;
 
     if ($("#puGo")) $("#puGo").onclick = async () => {
       const cls = $("#puC").value;
+      const items = toMark.concat(newList);
       busy(true);
       let done = 0;
       try {
-        for (let i = 0; i < toMark.length; i += 10) {
-          await Promise.all(toMark.slice(i, i + 10).map(s =>
-            setDoc(doc(db, 'payments', skeyOf(s) + '_' + ym), {
+        for (let i = 0; i < items.length; i += 10) {
+          await Promise.all(items.slice(i, i + 10).map(async s => {
+            if (s._new) {
+              await setDoc(doc(db, 'pending', 'BC' + s.barcode), {
+                fullName: s.fullName, nic: '', barcode: s.barcode, email: '',
+                batch: s.batch, center: s.center, addedAt: serverTimestamp()
+              });
+            }
+            await setDoc(doc(db, 'payments', skeyOf(s) + '_' + ym), {
               nic: skeyOf(s), month: ym, cls, paid: true,
               name: s.fullName || '', barcode: s.barcode || '', center: s.center || '',
               batch: s.batch || BATCHES[0],
               by: profile.fullName || '', byUid: user.uid, at: Date.now()
-            })
-          ));
-          done += Math.min(10, toMark.length - i);
+            });
+          }));
+          done += Math.min(10, items.length - i);
         }
         busy(false);
         parsed = null;
-        $("#puF").value = '';
-        out.innerHTML = `<div class="ok">✅ ${done} student${done === 1 ? '' : 's'} marked as paid for ${esc(ymLabel(ym))}.</div>`;
+        const msg = `${done} student${done === 1 ? '' : 's'} marked as paid for ${ymLabel(ym)}` +
+                    (newList.length ? ` (${newList.length} new student record${newList.length === 1 ? '' : 's'} created).` : '.');
+        if (onDone) onDone(msg);
+        else { $("#puF").value = ''; out.innerHTML = `<div class="ok">✅ ${esc(msg)}</div>`; }
       } catch (e) {
         busy(false);
-        $("#puMsg").innerHTML = `<div class="err">Saved ${done} of ${toMark.length} before an error: ${esc(friendly(e))}. Upload again to finish the rest.</div>`;
+        $("#puMsg").innerHTML = `<div class="err">Saved ${done} of ${items.length} before an error: ${esc(friendly(e))}. Upload again to finish the rest.</div>`;
       }
     };
   };
@@ -4117,27 +4389,35 @@ function paymentUploadCard({ students, host }) {
     try {
       await LIBS.xlsx();
       const wb = XLSX.read(await f.arrayBuffer(), { type: 'array' });
-      const matched = new Map(), unmatched = [];
+      const matched = new Map(), creates = new Map(), unmatched = [];
       wb.SheetNames.forEach(sn => {
         XLSX.utils.sheet_to_json(wb.Sheets[sn], { header: 1, raw: false, defval: '' }).forEach(row => {
           const cells = row.map(c => String(c).trim()).filter(Boolean);
           if (!cells.length) return;
+
+          // 1) an existing student (signed up, or added by a teacher but not signed up)
           let hit = null;
           for (const c of cells) {
             const v = c.toUpperCase().replace(/\s/g, '');
             hit = byKey.get(v) || (/^\d{1,7}$/.test(v) ? byKey.get(v.padStart(8, '0')) : null);   // Excel drops leading zeros
             if (hit) break;
           }
-          if (hit) matched.set(skeyOf(hit), hit);
-          else {
-            const txt = cells.join(' | ');
-            if (!/barcode|nic|name|student/i.test(txt)) unmatched.push(txt);   // skip the header row
-          }
+          if (hit) { matched.set(skeyOf(hit), hit); return; }
+
+          // 2) skip the header row
+          const txt = cells.join(' | ');
+          if (/barcode|nic|name|student/i.test(txt) && !/\d/.test(txt)) return;
+
+          // 3) a new student: needs a barcode AND a name
+          const bc = pickBarcode(cells);
+          const nm = bc ? pickName(cells, bc) : '';
+          if (bc && nm) { if (!creates.has(bc)) creates.set(bc, { barcode: bc, name: nm }); }
+          else unmatched.push(txt + (bc ? '   (no name found)' : '   (no 8-character barcode found)'));
         });
       });
       busy(false);
-      if (!matched.size && !unmatched.length) { out.innerHTML = '<div class="err">The file looks empty.</div>'; return; }
-      parsed = { matched, unmatched };
+      if (!matched.size && !creates.size && !unmatched.length) { out.innerHTML = '<div class="err">The file looks empty.</div>'; return; }
+      parsed = { matched, creates, unmatched };
       preview();
     } catch (err) {
       busy(false);
@@ -4145,7 +4425,10 @@ function paymentUploadCard({ students, host }) {
     }
   };
 
-  $("#puM").onchange = preview;   // switching month re-checks who is already paid
+  // switching month / batch / center re-checks the preview
+  $("#puM").onchange = preview;
+  $("#puB").onchange = preview;
+  $("#puCt").onchange = preview;
 }
 function openExaminerAttendanceModal(ex, papersAll, rosterAll){
   const isTheirs = r => (r.byUid && r.byUid === ex.id) || (!r.byUid && r.by === (ex.fullName || ''));
