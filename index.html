@@ -649,45 +649,48 @@ const LIBS = {
     await loadScript('https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js');
   },
   qr: () => loadScript('https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js'),
- qrgen: async () => {
-  // Reuse an already loaded QR generator.
-  if (window.QRCode && typeof window.QRCode.toCanvas === 'function') {
+
+qrgen: async () => {
+  // Already loaded?
+  if (
+    window.QRCode &&
+    typeof window.QRCode.toCanvas === 'function'
+  ) {
     return window.QRCode;
   }
 
-  // Try two independent CDN providers.
   const sources = [
-    'https://cdn.jsdelivr.net/npm/qrcode@1.5.4/build/qrcode.min.js',
-    'https://unpkg.com/qrcode@1.5.4/build/qrcode.min.js'
+    'https://cdnjs.cloudflare.com/ajax/libs/qrcode/1.5.1/qrcode.min.js',
+    'https://cdn.jsdelivr.net/npm/qrcode@1.5.1/build/qrcode.min.js'
   ];
 
-  let lastError = null;
+  let lastError;
 
   for (const src of sources) {
     try {
       await loadScript(src);
 
-      // Confirm that the browser actually received the expected API.
       if (
         window.QRCode &&
         typeof window.QRCode.toCanvas === 'function'
       ) {
+        console.log('QR generator loaded:', src);
         return window.QRCode;
       }
 
-      throw new Error('QR library loaded without the expected API.');
+      throw new Error('QRCode.toCanvas is unavailable.');
     } catch (error) {
+      console.warn('QR CDN failed:', src, error);
       lastError = error;
-      console.warn('QR library source failed:', src, error);
     }
   }
 
   throw new Error(
-    'Unable to load the QR generator from either CDN. ' +
+    'Both QR library sources failed. ' +
     (lastError?.message || '')
   );
 }
-};
+
 
 function lazyChart(key, canvas, makeConfig){
   if (!canvas) return;
