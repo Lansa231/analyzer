@@ -580,7 +580,7 @@ const BATCHES = ["2027 A/L","2028 A/L"];
 const grade = p => p>=75?'A':p>=65?'B':p>=55?'C':p>=35?'S':'F';
 const gCls  = p => p>=75?'good':p>=55?'brand':p>=35?'warn':'bad';
 const NIC_RE = /^(\d{9}[VvXx]|\d{12})$/;
-const BC_RE = /^[A-Za-z0-9]{8}$/;
+const BC_RE = /^\d{8}$/;
 const skeyOf = p => String((p && (p.skey || p.nic)) || '').toUpperCase();
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
   /* Attendance meta — compact "12/03 09:45 · by Mr. P" text */
@@ -648,7 +648,8 @@ const LIBS = {
     await loadScript('https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js');
     await loadScript('https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js');
   },
-  qr: () => loadScript('https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js')
+  qr: () => loadScript('https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js'),
+  qrgen: () => loadScript('https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js')
 };
 
 function lazyChart(key, canvas, makeConfig){
@@ -1286,7 +1287,61 @@ if(bad) return;
     }
   };
 }
+async function studentQrCard(host, s){
+  if(!host) return;
+  const bc = String(s.barcode || '').trim();
+  const head = '<h2><i data-lucide="qr-code"></i> My attendance QR</h2>';
+  if(!/^\d{8}$/.test(bc)){
+    host.innerHTML = `<div class="card">${head}<p class="sub">A QR can't be made because your barcode isn't an 8-digit number. Please contact us.</p></div>`;
+    return;
+  }
+  host.innerHTML = `<div class="card" style="text-align:center">${head}
+    <p class="sub" style="margin:0 0 14px">Show this at the exam center. The examiner scans it to mark your attendance.</p>
+    <canvas id="qrCv" style="width:100%;max-width:280px;height:auto;border-radius:12px;border:1px solid var(--line)"></canvas>
+    <div><button type="button" class="btn btn-primary" id="qrDl" style="width:auto;padding:11px 26px"><i data-lucide="download"></i> Download image</button></div>
+  </div>`;
+  try{
+    await LIBS.qrgen();
+    try{ await document.fonts.ready; }catch(_){}
 
+    /* ---- layout (design units; the image is drawn at 3x for sharpness) ---- */
+    const W = 400, H = 480, K = 3;       // final image = 1200 x 1440 px
+    const QR_SIZE = 300;                 // QR size            (make it bigger/smaller here)
+    const QR_TOP = 50;                   // space above the QR
+    const DIGITS_Y = 402;                // barcode digits baseline
+    const DIGITS_FONT = '700 30px Inter, system-ui, sans-serif';
+    const TEXT_Y = 438;                  // class-name baseline
+    const TEXT_FONT = '400 13px Inter, system-ui, sans-serif';   // the "13" text size
+
+    const cv = $("#qrCv");
+    cv.width = W * K; cv.height = H * K;
+    const c = cv.getContext('2d');
+    c.scale(K, K);
+    c.fillStyle = '#ffffff'; c.fillRect(0, 0, W, H);
+
+    const qr = document.createElement('canvas');
+    await QRCode.toCanvas(qr, bc, { width: 1200, margin: 0, errorCorrectionLevel: 'M', color: { dark: '#000000', light: '#ffffff' } });
+    c.imageSmoothingEnabled = false;     // keeps the QR edges razor sharp
+    c.drawImage(qr, (W - QR_SIZE) / 2, QR_TOP, QR_SIZE, QR_SIZE);
+
+    c.textAlign = 'center'; c.textBaseline = 'alphabetic';
+    c.fillStyle = '#000000'; c.font = DIGITS_FONT;
+    c.fillText(bc, W / 2, DIGITS_Y);
+    c.fillStyle = '#333333'; c.font = TEXT_FONT;
+    c.fillText('S.K. Wellala Biology Paper Class', W / 2, TEXT_Y);
+
+    $("#qrDl").onclick = () => {
+      cv.toBlob(b => {
+        const url = URL.createObjectURL(b), a = document.createElement('a');
+        a.href = url; a.download = 'attendance-qr-' + bc + '.png';
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1500);
+      }, 'image/png');
+    };
+  }catch(e){
+    host.innerHTML = `<div class="card"><div class="err">Could not load the QR generator. Check your connection and reload.</div></div>`;
+  }
+}
 function forgot(){
   app.innerHTML = `<div class="card auth-card">
     <h2>🔑 Reset Password</h2>
@@ -1406,9 +1461,11 @@ async function stuDash(){
           <button type="button" class="btn btn-ghost btn-sm" id="reqCh"><i data-lucide="refresh-cw"></i> Change center / batch</button>
         </div>
       </div>
-      <div id="editBox"></div>`;
+      <div id="editBox"></div>
+      <div id="qrBox"></div>`;
     $("#editMe").onclick = () => studentEditCard($("#editBox"), profile, false, () => stuDash());
     $("#reqCh").onclick  = () => studentRequestCard($("#editBox"));
+        studentQrCard($("#qrBox"), profile);
   };
 
   /* ============ PAGE: PERFORMANCE ============ */
