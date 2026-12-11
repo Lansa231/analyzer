@@ -649,7 +649,44 @@ const LIBS = {
     await loadScript('https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js');
   },
   qr: () => loadScript('https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js'),
-  qrgen: () => loadScript('https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js')
+ qrgen: async () => {
+  // Reuse an already loaded QR generator.
+  if (window.QRCode && typeof window.QRCode.toCanvas === 'function') {
+    return window.QRCode;
+  }
+
+  // Try two independent CDN providers.
+  const sources = [
+    'https://cdn.jsdelivr.net/npm/qrcode@1.5.4/build/qrcode.min.js',
+    'https://unpkg.com/qrcode@1.5.4/build/qrcode.min.js'
+  ];
+
+  let lastError = null;
+
+  for (const src of sources) {
+    try {
+      await loadScript(src);
+
+      // Confirm that the browser actually received the expected API.
+      if (
+        window.QRCode &&
+        typeof window.QRCode.toCanvas === 'function'
+      ) {
+        return window.QRCode;
+      }
+
+      throw new Error('QR library loaded without the expected API.');
+    } catch (error) {
+      lastError = error;
+      console.warn('QR library source failed:', src, error);
+    }
+  }
+
+  throw new Error(
+    'Unable to load the QR generator from either CDN. ' +
+    (lastError?.message || '')
+  );
+}
 };
 
 function lazyChart(key, canvas, makeConfig){
@@ -1287,61 +1324,201 @@ if(bad) return;
     }
   };
 }
-async function studentQrCard(host, s){
-  if(!host) return;
-  const bc = String(s.barcode || '').trim();
-  const head = '<h2><i data-lucide="qr-code"></i> My attendance QR</h2>';
-  if(!/^\d{8}$/.test(bc)){
-    host.innerHTML = `<div class="card">${head}<p class="sub">A QR can't be made because your barcode isn't an 8-digit number. Please contact us.</p></div>`;
+
+async function studentQrCard(host, s) {
+  if (!host) return;
+
+  const bc = String((s && s.barcode) || '').trim();
+
+  const head = `
+    <h2>
+      <i data-lucide="qr-code"></i>
+      My attendance QR
+    </h2>
+  `;
+
+  // Validate the student's existing barcode.
+  if (!/^\d{8}$/.test(bc)) {
+    host.innerHTML = `
+      <div class="card">
+        ${head}
+        <div class="err">
+          Your barcode is missing or invalid.
+          It must contain exactly 8 digits.
+          Please contact us.
+        </div>
+      </div>
+    `;
     return;
   }
-  host.innerHTML = `<div class="card" style="text-align:center">${head}
-    <p class="sub" style="margin:0 0 14px">Show this at the exam center. The examiner scans it to mark your attendance.</p>
-    <canvas id="qrCv" style="width:100%;max-width:280px;height:auto;border-radius:12px;border:1px solid var(--line)"></canvas>
-    <div><button type="button" class="btn btn-primary" id="qrDl" style="width:auto;padding:11px 26px"><i data-lucide="download"></i> Download image</button></div>
-  </div>`;
-  try{
-    await LIBS.qrgen();
-    try{ await document.fonts.ready; }catch(_){}
 
-    /* ---- layout (design units; the image is drawn at 3x for sharpness) ---- */
-    const W = 400, H = 480, K = 3;       // final image = 1200 x 1440 px
-    const QR_SIZE = 300;                 // QR size            (make it bigger/smaller here)
-    const QR_TOP = 50;                   // space above the QR
-    const DIGITS_Y = 402;                // barcode digits baseline
-    const DIGITS_FONT = '700 30px Inter, system-ui, sans-serif';
-    const TEXT_Y = 438;                  // class-name baseline
-    const TEXT_FONT = '400 13px Inter, system-ui, sans-serif';   // the "13" text size
+  // Display the QR card immediately.
+  host.innerHTML = `
+    <div class="card" style="text-align:center">
+      ${head}
 
-    const cv = $("#qrCv");
-    cv.width = W * K; cv.height = H * K;
-    const c = cv.getContext('2d');
-    c.scale(K, K);
-    c.fillStyle = '#ffffff'; c.fillRect(0, 0, W, H);
+      <p class="sub" style="margin:0 0 14px">
+        Show this QR code at the exam center.
+        The examiner can scan it to mark your attendance.
+      </p>
 
-    const qr = document.createElement('canvas');
-    await QRCode.toCanvas(qr, bc, { width: 1200, margin: 0, errorCorrectionLevel: 'M', color: { dark: '#000000', light: '#ffffff' } });
-    c.imageSmoothingEnabled = false;     // keeps the QR edges razor sharp
-    c.drawImage(qr, (W - QR_SIZE) / 2, QR_TOP, QR_SIZE, QR_SIZE);
+      <canvas
+        id="qrCv"
+        style="
+          display:block;
+          width:100%;
+          max-width:280px;
+          height:auto;
+          margin:15px auto;
+          background:#fff;
+          border:1px solid var(--line);
+          border-radius:10px;
+        "
+      ></canvas>
 
-    c.textAlign = 'center'; c.textBaseline = 'alphabetic';
-    c.fillStyle = '#000000'; c.font = DIGITS_FONT;
-    c.fillText(bc, W / 2, DIGITS_Y);
-    c.fillStyle = '#333333'; c.font = TEXT_FONT;
-    c.fillText('S.K. Wellala Biology Paper Class', W / 2, TEXT_Y);
+      <p id="qrStatus" class="sub">
+        Generating your QR code...
+      </p>
 
-    $("#qrDl").onclick = () => {
-      cv.toBlob(b => {
-        const url = URL.createObjectURL(b), a = document.createElement('a');
-        a.href = url; a.download = 'attendance-qr-' + bc + '.png';
-        document.body.appendChild(a); a.click(); a.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 1500);
-      }, 'image/png');
+      <button
+        type="button"
+        class="btn btn-primary"
+        id="qrDl"
+        disabled
+        style="width:auto;padding:11px 26px"
+      >
+        <i data-lucide="download"></i>
+        Download QR image
+      </button>
+    </div>
+  `;
+
+  const cv = host.querySelector('#qrCv');
+  const status = host.querySelector('#qrStatus');
+  const downloadBtn = host.querySelector('#qrDl');
+
+  try {
+    // Load and verify the QR generator.
+    const qrGenerator = await LIBS.qrgen();
+
+    // The user may have navigated away during loading.
+    if (!cv.isConnected) return;
+
+    // High-resolution image settings.
+    const W = 400;
+    const H = 480;
+    const SCALE = 3;
+
+    const QR_SIZE = 300;
+    const QR_TOP = 30;
+
+    // Main image dimensions: 1200 x 1440 pixels.
+    cv.width = W * SCALE;
+    cv.height = H * SCALE;
+
+    const ctx = cv.getContext('2d');
+
+    if (!ctx) {
+      throw new Error('Unable to create the canvas context.');
+    }
+
+    ctx.scale(SCALE, SCALE);
+
+    // White background.
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, W, H);
+
+    // Generate the actual QR code.
+    const qrCanvas = document.createElement('canvas');
+
+    await qrGenerator.toCanvas(qrCanvas, bc, {
+      width: QR_SIZE * SCALE,
+      margin: 4,
+      errorCorrectionLevel: 'M',
+      color: {
+        dark: '#000000',
+        light: '#ffffff'
+      }
+    });
+
+    if (!cv.isConnected) return;
+
+    // Draw the QR code in the center.
+    ctx.imageSmoothingEnabled = false;
+
+    ctx.drawImage(
+      qrCanvas,
+      (W - QR_SIZE) / 2,
+      QR_TOP,
+      QR_SIZE,
+      QR_SIZE
+    );
+
+    // Print the barcode underneath.
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'alphabetic';
+
+    ctx.fillStyle = '#000000';
+    ctx.font = '700 30px Arial, sans-serif';
+
+    ctx.fillText(bc, W / 2, 385);
+
+    // Class branding.
+    ctx.fillStyle = '#333333';
+    ctx.font = '400 13px Arial, sans-serif';
+
+    ctx.fillText(
+      'S.K. Wellala Biology Paper Class',
+      W / 2,
+      435
+    );
+
+    // Enable download only after successful generation.
+    status.textContent = 'Your attendance QR is ready!';
+    status.style.color = 'var(--good)';
+
+    downloadBtn.disabled = false;
+
+    // Download the complete branded QR image.
+    downloadBtn.onclick = () => {
+      try {
+        const imageURL = cv.toDataURL('image/png');
+
+        const link = document.createElement('a');
+
+        link.href = imageURL;
+        link.download = 'attendance-qr-' + bc + '.png';
+
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+
+      } catch (error) {
+        console.error('QR download failed:', error);
+        alert('Unable to download the QR image. Please try again.');
+      }
     };
-  }catch(e){
-    host.innerHTML = `<div class="card"><div class="err">Could not load the QR generator. Check your connection and reload.</div></div>`;
+
+    // Render any dynamically inserted icons if Lucide is available.
+    if (window.lucide) {
+      window.lucide.createIcons();
+    }
+
+    console.log('QR generated successfully:', bc);
+
+  } catch (error) {
+    console.error('Student QR generation failed:', error);
+
+    if (host.isConnected && status.isConnected) {
+      status.innerHTML = `
+        <span style="color:var(--bad)">
+          QR generation failed: ${esc(error.message || 'Unknown error')}
+        </span>
+      `;
+    }
   }
 }
+
 function forgot(){
   app.innerHTML = `<div class="card auth-card">
     <h2>🔑 Reset Password</h2>
