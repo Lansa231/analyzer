@@ -346,18 +346,7 @@ main#app.wide{max-width:1280px}
   .sidebar .tabs button{width:auto;white-space:nowrap;border:1.5px solid var(--line);border-radius:999px;padding:8px 16px}
   .side-user{display:none}
 }
-#loading{background:rgba(8,30,70,.55)}
-#loading .spinner{display:none}
-.ld-box{display:flex;flex-direction:column;align-items:center;gap:14px}
-.dna{display:flex;gap:7px;height:70px;align-items:stretch}
-.dna i{position:relative;width:10px}
-.dna i::before,.dna i::after{content:'';position:absolute;left:0;width:10px;height:10px;border-radius:50%;animation:helixA 1.3s ease-in-out infinite}
-.dna i::before{top:0;background:#38bdf8;animation-delay:calc(var(--i)*-.13s)}
-.dna i::after{bottom:0;background:#fff;animation-name:helixB;animation-delay:calc(var(--i)*-.13s)}
-@keyframes helixA{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(60px) scale(.55)}}
-@keyframes helixB{0%,100%{transform:translateY(0) scale(.55)}50%{transform:translateY(-60px) scale(1)}}
-.ld-txt{color:#fff;font-weight:700;letter-spacing:.12em;font-size:.8rem;animation:ldpulse 1.3s ease-in-out infinite}
-@keyframes ldpulse{50%{opacity:.45}}`;
+
     document.head.appendChild(st);
 
     /* show the sidebar scrollbar only while it is being scrolled */
@@ -410,12 +399,7 @@ main#app.wide{max-width:1280px}
     };
 
     addWatcher('sidebar', () => {
-      /* custom loader */
-      const L = $('loading');
-      if (L && !L.querySelector('.dna')) {
-        L.insertAdjacentHTML('beforeend', '<div class="ld-box"><div class="dna">' +
-          Array.from({ length: 12 }, (_, i) => '<i style="--i:' + i + '"></i>').join('') + '</div><div class="ld-txt">LOADING</div></div>');
-      }
+    
 
       const CA = window.CA; if (!CA || !CA.tabs) return;
 
