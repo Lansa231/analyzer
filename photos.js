@@ -1,5 +1,5 @@
 /* photos.js — toplist photo slideshow.
-   • Students: a swipeable slideshow (their own batch only) on the Dashboard tab.
+   • Students: photos of their own batch slide automatically on the Dashboard tab (swipe also works).
    • Developers: a "Photos" tab in the teacher dashboard to upload and remove photos.
    Add to index.html, AFTER the big <script type="module"> block:  <script src="photos.js" defer></script>
    Needs functions/api/photos.js on the server. Nothing else in your site is replaced. */
@@ -8,7 +8,7 @@
 
   const API = '/api/photos';
   const MAX_BYTES = 5 * 1024 * 1024;     // keep in step with the server (5 MB)
-  const AUTOPLAY_MS = 5000;              // 0 = no auto-advance
+  const AUTOPLAY_MS = 4000;              // seconds between slides, in milliseconds (0 = no auto-advance)
   const TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
 
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -17,26 +17,12 @@
   /* ---------------- styles (injected, so no CSS file to edit) ---------------- */
   const css = document.createElement('style');
   css.textContent = `
-  .ph-card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);margin-bottom:20px;overflow:hidden}
-  .ph-head{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px 18px 12px;font-weight:800;font-size:.95rem}
-  .ph-head span:first-child{display:flex;align-items:center;gap:8px}
-  .ph-count{font-size:.75rem;font-weight:700;color:var(--muted);font-variant-numeric:tabular-nums}
-  .ph-view{position:relative;overflow:hidden;touch-action:pan-y;user-select:none;-webkit-user-select:none;cursor:grab;background:var(--bg);transition:height .3s ease}
-  .ph-view:active{cursor:grabbing}
-  .ph-track{display:flex;align-items:flex-start;transition:transform .35s cubic-bezier(.22,.8,.3,1);will-change:transform}
+  .ph-view{position:relative;overflow:hidden;touch-action:pan-y;user-select:none;-webkit-user-select:none;cursor:pointer;
+    border-radius:var(--radius);box-shadow:var(--shadow);margin-bottom:20px;background:var(--card);transition:height .3s ease}
+  .ph-track{display:flex;align-items:flex-start;transition:transform .45s cubic-bezier(.22,.8,.3,1);will-change:transform}
   .ph-slide{flex:0 0 100%;max-height:75vh;display:flex;align-items:center;justify-content:center}
   .ph-slide img{display:block;width:100%;height:100%;object-fit:contain;-webkit-user-drag:none;pointer-events:none}
   .ph-slide.auto img{height:auto;max-height:75vh}
-  .ph-nav{position:absolute;top:50%;transform:translateY(-50%);width:38px;height:38px;border-radius:50%;border:none;cursor:pointer;display:grid;place-items:center;
-    background:rgba(10,20,32,.55);color:#fff;font-size:1.3rem;line-height:1;opacity:0;transition:opacity .2s,background .2s;z-index:2}
-  .ph-view:hover .ph-nav{opacity:1}
-  .ph-nav:hover{background:rgba(10,20,32,.8)}
-  .ph-prev{left:10px}.ph-next{right:10px}
-  @media (hover:none){.ph-nav{display:none}}
-  .ph-cap{padding:10px 18px 0;font-size:.85rem;color:var(--muted);min-height:1.2em}
-  .ph-dots{display:flex;justify-content:center;gap:7px;padding:12px 18px 16px;flex-wrap:wrap}
-  .ph-dots button{width:8px;height:8px;border-radius:50%;border:none;padding:0;background:var(--line);cursor:pointer;transition:background .2s,transform .2s}
-  .ph-dots button.on{background:var(--brand);transform:scale(1.35)}
   .ph-lb{position:fixed;inset:0;z-index:10000;background:rgba(3,10,20,.94);display:flex;align-items:center;justify-content:center;cursor:zoom-out}
   .ph-lb img{max-width:100vw;max-height:100vh;object-fit:contain;touch-action:pinch-zoom pan-x pan-y}
   .ph-lb button{position:absolute;top:14px;right:14px;width:40px;height:40px;border-radius:50%;border:none;background:rgba(255,255,255,.14);color:#fff;font-size:1.3rem;cursor:pointer}
@@ -73,34 +59,26 @@
      ================================================================ */
   function buildSlideshow(slot, photos) {
     const n = photos.length;
-    slot.innerHTML = `<div class="ph-card">
-      <div class="ph-head"><span><i data-lucide="images"></i> Toplists &amp; posts</span><span class="ph-count"></span></div>
-      <div class="ph-view">
-        <div class="ph-track">${photos.map((p, i) => `
-          <div class="ph-slide${p.w && p.h ? '' : ' auto'}"${p.w && p.h ? ` style="aspect-ratio:${p.w}/${p.h}"` : ''}>
-            <img src="${esc(fileUrl(p.key))}" alt="${esc(p.caption || 'Photo ' + (i + 1))}" draggable="false" ${i < 2 ? '' : 'loading="lazy"'}>
-          </div>`).join('')}</div>
-        ${n > 1 ? '<button type="button" class="ph-nav ph-prev" aria-label="Previous photo">&#8249;</button><button type="button" class="ph-nav ph-next" aria-label="Next photo">&#8250;</button>' : ''}
-      </div>
-      <div class="ph-cap"></div>
-      ${n > 1 ? `<div class="ph-dots">${photos.map((_, i) => `<button type="button" aria-label="Photo ${i + 1}" data-i="${i}"></button>`).join('')}</div>` : '<div style="height:14px"></div>'}
-    </div>`;
+    const slideHtml = (p, i) => `
+      <div class="ph-slide${p.w && p.h ? '' : ' auto'}"${p.w && p.h ? ` style="aspect-ratio:${p.w}/${p.h}"` : ''}>
+        <img src="${esc(fileUrl(p.key))}" alt="${esc(p.caption || 'Photo ' + (i + 1))}" draggable="false">
+      </div>`;
+    /* a copy of the first photo sits at the end, so the loop slides forward forever with no rewind */
+    slot.innerHTML = `<div class="ph-view"><div class="ph-track">${photos.map(slideHtml).join('')}${n > 1 ? slideHtml(photos[0], 0) : ''}</div></div>`;
 
     const view = slot.querySelector('.ph-view'), track = slot.querySelector('.ph-track');
-    const slides = [...slot.querySelectorAll('.ph-slide')], dots = [...slot.querySelectorAll('.ph-dots button')];
-    const cap = slot.querySelector('.ph-cap'), count = slot.querySelector('.ph-count');
+    const slides = [...slot.querySelectorAll('.ph-slide')];
     let i = 0, dragging = false, moved = false, sx = 0, dx = 0, timer = null, hover = false;
 
     const fit = () => { if (slot.isConnected && slides[i]) view.style.height = slides[i].offsetHeight + 'px'; };
-    const paint = () => {
-      dots.forEach((d, k) => d.classList.toggle('on', k === i));
-      cap.textContent = photos[i].caption || '';
-      count.textContent = n > 1 ? (i + 1) + ' / ' + n : '';
-      fit();
+    const show = (k, animate = true) => {
+      i = k; track.style.transition = animate ? '' : 'none';
+      track.style.transform = `translateX(${-i * 100}%)`; fit();
     };
-    const go = k => { i = Math.max(0, Math.min(n - 1, k)); track.style.transform = `translateX(${-i * 100}%)`; paint(); };
-    const next = () => go(i + 1 >= n ? 0 : i + 1);   // arrows + autoplay wrap around
-    const prev = () => go(i - 1 < 0 ? n - 1 : i - 1);
+    /* after sliding onto the copy, jump (invisibly) back to the real first photo */
+    track.addEventListener('transitionend', e => {
+      if (e.target === track && e.propertyName === 'transform' && i === n) show(0, false);
+    });
 
     const stop = () => { clearInterval(timer); timer = null; };
     const start = () => {
@@ -108,47 +86,46 @@
       if (!AUTOPLAY_MS || n < 2) return;
       timer = setInterval(() => {
         if (!slot.isConnected) return stop();
-        if (!hover && !dragging && !document.hidden) next();
+        if (!hover && !dragging && !document.hidden && !document.querySelector('.ph-lb') && i < n) show(i + 1);
       }, AUTOPLAY_MS);
     };
 
-    slot.querySelector('.ph-next')?.addEventListener('click', e => { e.stopPropagation(); next(); start(); });
-    slot.querySelector('.ph-prev')?.addEventListener('click', e => { e.stopPropagation(); prev(); start(); });
-    dots.forEach(d => d.onclick = () => { go(+d.dataset.i); start(); });
-    view.addEventListener('mouseenter', () => { hover = true; });
-    view.addEventListener('mouseleave', () => { hover = false; });
+    if (n > 1) {
+      view.addEventListener('mouseenter', () => { hover = true; });
+      view.addEventListener('mouseleave', () => { hover = false; });
 
-    /* swipe / drag */
-    view.addEventListener('pointerdown', e => {
-      if (e.pointerType === 'mouse' && e.button !== 0) return;
-      dragging = true; moved = false; sx = e.clientX; dx = 0; track.style.transition = 'none'; stop();
-    });
-    view.addEventListener('pointermove', e => {
-      if (!dragging) return;
-      dx = e.clientX - sx;
-      if (Math.abs(dx) > 6 && !moved) { moved = true; try { view.setPointerCapture(e.pointerId); } catch (_) {} }
-      if (moved) track.style.transform = `translateX(calc(${-i * 100}% + ${dx}px))`;
-    });
-    const end = () => {
-      if (!dragging) return;
-      dragging = false; track.style.transition = '';
-      const th = Math.min(80, view.clientWidth * 0.2);
-      go(dx < -th ? i + 1 : dx > th ? i - 1 : i);
-      dx = 0; start();
-    };
-    view.addEventListener('pointerup', end);
-    view.addEventListener('pointercancel', end);
+      /* swipe / drag */
+      view.addEventListener('pointerdown', e => {
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        if (i === n) show(0, false);
+        dragging = true; moved = false; sx = e.clientX; dx = 0; track.style.transition = 'none'; stop();
+      });
+      view.addEventListener('pointermove', e => {
+        if (!dragging) return;
+        dx = e.clientX - sx;
+        if (Math.abs(dx) > 6 && !moved) { moved = true; try { view.setPointerCapture(e.pointerId); } catch (_) {} }
+        if (moved) track.style.transform = `translateX(calc(${-i * 100}% + ${dx}px))`;
+      });
+      const end = () => {
+        if (!dragging) return;
+        dragging = false;
+        const th = Math.min(80, view.clientWidth * 0.2);
+        show(dx < -th ? i + 1 : dx > th && i > 0 ? i - 1 : i);
+        dx = 0; start();
+      };
+      view.addEventListener('pointerup', end);
+      view.addEventListener('pointercancel', end);
+    }
 
     /* tap a photo to open it full-screen (pinch to zoom on phones) */
-    view.addEventListener('click', e => {
+    view.addEventListener('click', () => {
       if (moved) { moved = false; return; }
-      if (e.target.closest('.ph-nav')) return;
-      openLightbox(photos[i]);
+      openLightbox(photos[i >= n ? 0 : i]);
     });
 
     slot.querySelectorAll('img').forEach(im => im.addEventListener('load', fit));
     window.addEventListener('resize', fit);
-    go(0); requestAnimationFrame(fit); start();
+    show(0, false); requestAnimationFrame(fit); start();
   }
 
   function openLightbox(p) {
