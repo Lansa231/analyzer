@@ -1,0 +1,1733 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Top Ranks Studio — Post Template Generator</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Montserrat:wght@600;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #f3f4f6;
+      --surface: #ffffff;
+      --surface-2: #f9fafb;
+      --border: #e5e7eb;
+      --border-strong: #d1d5db;
+      --text: #111827;
+      --text-2: #374151;
+      --muted: #6b7280;
+      --soft: #9ca3af;
+      --pink: #e6009e;
+      --pink-2: #8c00b8;
+      --danger: #dc2626;
+      --radius: 14px;
+      --shadow-sm: 0 1px 2px rgba(16,24,40,0.05);
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 14px;
+      line-height: 1.5;
+      min-height: 100vh;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    .topbar {
+      position: sticky; top: 0; z-index: 40;
+      background: rgba(255,255,255,0.88);
+      backdrop-filter: saturate(180%) blur(14px);
+      -webkit-backdrop-filter: saturate(180%) blur(14px);
+      border-bottom: 1px solid var(--border);
+    }
+    .topbar-inner {
+      max-width: 1440px; margin: 0 auto; padding: 0 28px;
+      height: 66px; display: flex; align-items: center; gap: 16px;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    .brand-mark {
+      width: 38px; height: 38px; border-radius: 11px; flex: 0 0 auto;
+      background: linear-gradient(135deg, #ff00d2, #8c00b8);
+      display: flex; align-items: center; justify-content: center;
+      color: #fff; font-weight: 800; font-size: 14px; letter-spacing: -0.5px;
+      box-shadow: 0 6px 16px rgba(255,0,210,0.28);
+    }
+    .brand-text h1 {
+      margin: 0; font-size: 15px; font-weight: 700; letter-spacing: -0.01em; color: var(--text);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .brand-text p { margin: 1px 0 0; font-size: 12px; color: var(--muted); font-weight: 500; }
+    .topbar-spacer { flex: 1; }
+    .status-group { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+    .status-pill {
+      display: inline-flex; align-items: center; gap: 7px;
+      font-size: 11.5px; font-weight: 600;
+      padding: 6px 11px; border-radius: 999px;
+      background: var(--surface-2); border: 1px solid var(--border); color: var(--text-2);
+      white-space: nowrap;
+    }
+    .status-pill .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--soft); flex: 0 0 auto; }
+    .status-pill.ok { border-color: #a7f3d0; background: #ecfdf5; color: #047857; }
+    .status-pill.ok .dot { background: #10b981; }
+    .status-pill.warn { border-color: #fde68a; background: #fffbeb; color: #b45309; }
+    .status-pill.warn .dot { background: #f59e0b; }
+
+    .layout {
+      max-width: 1440px; margin: 0 auto; padding: 26px 28px 64px;
+      display: grid; grid-template-columns: 440px minmax(0, 1fr); gap: 24px; align-items: start;
+    }
+    @media (max-width: 1100px) { .layout { grid-template-columns: 1fr; } }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow-sm);
+    }
+    .card + .card { margin-top: 16px; }
+    .card-head {
+      padding: 15px 18px 11px;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    }
+    .card-head h2 {
+      margin: 0; font-size: 11.5px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.08em; color: var(--muted);
+    }
+    .card-head .meta { font-size: 11.5px; color: var(--soft); font-weight: 600; }
+    .card-body { padding: 0 18px 18px; }
+
+    .field-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .field { display: flex; flex-direction: column; gap: 5px; }
+    .field.full { grid-column: 1 / -1; }
+    .field label { font-size: 11.5px; font-weight: 600; color: var(--text-2); letter-spacing: 0.01em; }
+    .input, select.input {
+      width: 100%; height: 38px; padding: 0 11px;
+      background: var(--surface); border: 1px solid var(--border-strong); border-radius: 9px;
+      font-family: inherit; font-size: 13.5px; font-weight: 500; color: var(--text);
+      outline: none; transition: border-color .15s, box-shadow .15s;
+    }
+    .input::placeholder { color: var(--soft); font-weight: 400; }
+    .input:focus, select.input:focus {
+      border-color: var(--pink);
+      box-shadow: 0 0 0 3px rgba(230, 0, 158, 0.12);
+    }
+
+    .color-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .color-pick {
+      display: flex; align-items: center; gap: 10px;
+      background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px;
+      padding: 7px 10px;
+    }
+    .color-pick input[type="color"] {
+      width: 34px; height: 34px; border: 1px solid var(--border-strong);
+      border-radius: 8px; background: #fff; padding: 2px; cursor: pointer;
+    }
+    .color-pick .lbl { display: block; font-size: 10.5px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+    .color-pick .hex { font-size: 12.5px; font-weight: 700; color: var(--text); text-transform: uppercase; font-variant-numeric: tabular-nums; }
+
+    .preset-row { margin-top: 14px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .preset-row > span { font-size: 11.5px; color: var(--muted); font-weight: 600; }
+    .grad-chip {
+      width: 36px; height: 22px; border-radius: 999px; border: 2px solid transparent;
+      cursor: pointer; padding: 0; outline: none;
+      transition: transform .12s, border-color .12s, box-shadow .12s;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.12);
+    }
+    .grad-chip:hover { transform: translateY(-1px) scale(1.05); }
+    .grad-chip.active { border-color: #111827; box-shadow: 0 0 0 3px rgba(17,24,39,0.1); }
+
+    .font-legend {
+      margin-top: 14px; padding-top: 14px; border-top: 1px dashed var(--border);
+      display: grid; grid-template-columns: 1fr; gap: 5px;
+      font-size: 11.5px; color: var(--muted);
+    }
+    .font-legend .row { display: flex; justify-content: space-between; gap: 10px; align-items: center; }
+    .font-legend .row span { min-width: 0; }
+    .font-legend .row code {
+      background: var(--surface-2); border: 1px solid var(--border);
+      border-radius: 5px; padding: 1px 6px; font-size: 11px; color: #b8007e;
+      font-family: 'SF Mono', ui-monospace, Menlo, Consolas, monospace;
+      font-weight: 600; white-space: nowrap;
+    }
+
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      height: 36px; padding: 0 14px; border-radius: 9px;
+      font-family: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+      border: 1px solid var(--border-strong); background: var(--surface); color: var(--text-2);
+      transition: background .15s, border-color .15s, box-shadow .15s, transform .08s;
+      white-space: nowrap;
+    }
+    .btn:hover { background: var(--surface-2); border-color: #bfc4cc; }
+    .btn:active { transform: translateY(1px); }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-primary {
+      background: linear-gradient(135deg, #ff00d2, #8c00b8);
+      border-color: transparent; color: #fff;
+      box-shadow: 0 4px 14px rgba(255, 0, 210, 0.28);
+    }
+    .btn-primary:hover { filter: brightness(1.06); background: linear-gradient(135deg, #ff00d2, #8c00b8); border-color: transparent; }
+    .btn-ghost { background: transparent; border-color: transparent; color: var(--muted); }
+    .btn-ghost:hover { background: var(--surface-2); border-color: var(--border); color: var(--text-2); }
+    .btn-danger { color: var(--danger); border-color: #fecaca; background: #fff; }
+    .btn-danger:hover { background: #fef2f2; border-color: #fca5a5; }
+    .btn-sm { height: 30px; padding: 0 10px; font-size: 12px; border-radius: 8px; }
+    .btn-icon { width: 30px; padding: 0; }
+
+    .toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+    .ranks-list {
+      display: flex; flex-direction: column; gap: 10px;
+      max-height: 430px; overflow-y: auto; padding-right: 4px;
+    }
+    .ranks-list::-webkit-scrollbar { width: 7px; }
+    .ranks-list::-webkit-scrollbar-thumb { background: #d1d5db; border-radius: 99px; }
+
+    .rank-card {
+      background: var(--surface-2); border: 1px solid var(--border);
+      border-radius: 11px; padding: 10px 11px;
+      transition: border-color .15s, box-shadow .15s;
+    }
+    .rank-card:focus-within {
+      border-color: rgba(230,0,158,0.45);
+      box-shadow: 0 0 0 3px rgba(230, 0, 158, 0.08);
+      background: #fff;
+    }
+    .rank-card-head {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 9px; gap: 8px;
+    }
+    .rank-badge {
+      display: inline-flex; align-items: center; justify-content: center;
+      min-width: 30px; height: 24px; padding: 0 8px; border-radius: 7px;
+      font-size: 12px; font-weight: 800; color: #fff;
+      background: linear-gradient(135deg, #ff00d2, #8c00b8);
+      letter-spacing: 0.02em;
+    }
+    .rank-actions { display: flex; gap: 4px; }
+    .rank-fields { display: grid; grid-template-columns: 1fr 110px; gap: 8px; }
+    .rank-fields .school-field { grid-column: 1 / -1; }
+    .rank-fields .input { height: 34px; font-size: 13px; background: #fff; }
+
+    .asset-row {
+      display: flex; align-items: flex-start; justify-content: space-between;
+      gap: 14px; padding: 11px 0;
+    }
+    .asset-row + .asset-row { border-top: 1px solid var(--border); }
+    .asset-info { min-width: 0; }
+    .asset-title { font-size: 12.5px; font-weight: 700; color: var(--text); display: flex; align-items: center; gap: 6px; }
+    .asset-desc { font-size: 12px; color: var(--muted); margin-top: 3px; line-height: 1.5; }
+    .asset-desc code {
+      background: var(--surface-2); border: 1px solid var(--border);
+      border-radius: 5px; padding: 1px 5px; font-size: 11px; color: #b8007e;
+      font-family: 'SF Mono', ui-monospace, Menlo, Consolas, monospace;
+    }
+    .file-btn { position: relative; overflow: hidden; }
+    .file-btn input[type="file"] {
+      position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%;
+    }
+    .file-btn.hidden { display: none; }
+
+    .preview-sticky { position: sticky; top: 92px; }
+    @media (max-width: 1100px) { .preview-sticky { position: static; } }
+    .preview-head-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .preview-head-tools select.input { height: 34px; width: auto; font-size: 12.5px; }
+
+    .canvas-shell {
+      background: #0b0b0f;
+      border-radius: 12px;
+      padding: 14px;
+      display: flex; justify-content: center;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.04);
+    }
+    #previewCanvas {
+      width: 100%; max-width: 680px; aspect-ratio: 1 / 1; display: block;
+      border-radius: 10px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.55);
+    }
+    .preview-foot {
+      padding: 12px 18px 16px;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+      border-top: 1px solid var(--border);
+    }
+    .preview-foot .hint { font-size: 12px; color: var(--muted); }
+    .layout-badge {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em;
+      padding: 5px 10px; border-radius: 999px;
+      background: #fdf2fb; border: 1px solid #fbcfe8; color: #b8007e;
+    }
+
+    .toast {
+      position: fixed; right: 22px; bottom: 22px;
+      background: #111827; color: #fff;
+      padding: 12px 18px; border-radius: 11px;
+      font-size: 13px; font-weight: 600;
+      box-shadow: 0 16px 40px rgba(0,0,0,0.28);
+      opacity: 0; transform: translateY(10px);
+      pointer-events: none; transition: opacity .2s, transform .2s; z-index: 60;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+
+    @media (max-width: 560px) {
+      .topbar-inner { padding: 0 16px; }
+      .layout { padding: 18px 16px 44px; }
+      .field-grid { grid-template-columns: 1fr; }
+      .color-row { grid-template-columns: 1fr; }
+      .rank-fields { grid-template-columns: 1fr 90px; }
+    }
+
+    .opt-row { display:flex; align-items:center; gap:8px; margin:0 0 12px; font-size:12px; color:var(--text-2); font-weight:600; }
+    .opt-row input { accent-color: var(--pink); width:15px; height:15px; }
+    dialog.dlg { border:1px solid var(--border); border-radius:14px; padding:0; width:min(560px, 92vw); box-shadow:0 24px 70px rgba(0,0,0,.35); }
+    dialog.dlg::backdrop { background:rgba(17,24,39,.55); }
+    .dlg-body { padding:18px; }
+    .dlg-body h3 { margin:0 0 4px; font-size:15px; }
+    .dlg-body p { margin:0 0 12px; font-size:12px; color:var(--muted); }
+    .dlg-body textarea { width:100%; height:200px; resize:vertical; border:1px solid var(--border-strong); border-radius:9px; padding:10px; font:12.5px/1.45 'SF Mono',ui-monospace,Menlo,Consolas,monospace; outline:none; }
+    .dlg-body textarea:focus { border-color:var(--pink); box-shadow:0 0 0 3px rgba(230,0,158,.12); }
+    .dlg-actions { display:flex; gap:8px; justify-content:flex-end; margin-top:12px; flex-wrap:wrap; }
+    body.not-dev #assetsCard { display:none; }
+    body.embed .topbar { position:static; }
+    body.embed .topbar-inner { height:54px; }
+    body.embed .layout { padding-top:16px; }
+    body.embed .preview-sticky { top:12px; }
+  </style>
+</head>
+<body>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-mark">TR</div>
+        <div class="brand-text">
+          <h1>Top Ranks Studio</h1>
+          <p>Post template generator</p>
+        </div>
+      </div>
+      <div class="topbar-spacer"></div>
+      <div class="status-group">
+        <span class="status-pill" id="bgBadge"><span class="dot"></span>Background: checking…</span>
+        <span class="status-pill" id="fontBadge"><span class="dot"></span>Fonts: checking…</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section>
+      <div class="card">
+        <div class="card-head">
+          <h2>Post Details</h2>
+        </div>
+        <div class="card-body">
+          <div class="field-grid">
+            <div class="field">
+              <label for="batchInput">Batch</label>
+              <input class="input" id="batchInput" type="text" placeholder="e.g. 2028" />
+            </div>
+            <div class="field">
+              <label for="paperInput">Paper Number</label>
+              <input class="input" id="paperInput" type="text" placeholder="e.g. 05" />
+            </div>
+            <div class="field full">
+              <label for="locationInput">Location Banner Text</label>
+              <input class="input" id="locationInput" type="text" placeholder="e.g. ANURADHAPURA - SIYATHKA" />
+            </div>
+            <div class="field full">
+              <label for="footerInput">Footer Text</label>
+              <input class="input" id="footerInput" type="text" placeholder="e.g. S.K.WELLALA - ADVANCED LEVEL BIOLOGY" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>Theme &amp; Typography</h2>
+        </div>
+        <div class="card-body">
+          <div class="color-row">
+            <div class="color-pick">
+              <input id="gradStart" type="color" value="#ff00d2" />
+              <div>
+                <span class="lbl">Gradient start</span>
+                <span class="hex" id="gradStartHex">#FF00D2</span>
+              </div>
+            </div>
+            <div class="color-pick">
+              <input id="gradEnd" type="color" value="#8c00b8" />
+              <div>
+                <span class="lbl">Gradient end</span>
+                <span class="hex" id="gradEndHex">#8C00B8</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="preset-row" id="gradPresets">
+            <span>Presets (16)</span>
+            <button class="grad-chip active" data-start="#ff00d2" data-end="#8c00b8" style="background:linear-gradient(90deg,#ff00d2,#8c00b8)" title="Original Magenta"></button>
+            <button class="grad-chip" data-start="#00e5ff" data-end="#0055ff" style="background:linear-gradient(90deg,#00e5ff,#0055ff)" title="Cyan Blue"></button>
+            <button class="grad-chip" data-start="#ffcc00" data-end="#ff5500" style="background:linear-gradient(90deg,#ffcc00,#ff5500)" title="Sunset Gold"></button>
+            <button class="grad-chip" data-start="#00ffa3" data-end="#007a5e" style="background:linear-gradient(90deg,#00ffa3,#007a5e)" title="Emerald"></button>
+            <button class="grad-chip" data-start="#ff2e63" data-end="#a10035" style="background:linear-gradient(90deg,#ff2e63,#a10035)" title="Crimson"></button>
+            <button class="grad-chip" data-start="#b967ff" data-end="#5b00b8" style="background:linear-gradient(90deg,#b967ff,#5b00b8)" title="Violet"></button>
+            <button class="grad-chip" data-start="#ff6bcb" data-end="#c2185b" style="background:linear-gradient(90deg,#ff6bcb,#c2185b)" title="Rose Pink"></button>
+            <button class="grad-chip" data-start="#2196f3" data-end="#0d47a1" style="background:linear-gradient(90deg,#2196f3,#0d47a1)" title="Ocean Blue"></button>
+            <button class="grad-chip" data-start="#ff5722" data-end="#b71c1c" style="background:linear-gradient(90deg,#ff5722,#b71c1c)" title="Fire Orange"></button>
+            <button class="grad-chip" data-start="#a8ff60" data-end="#2e7d32" style="background:linear-gradient(90deg,#a8ff60,#2e7d32)" title="Lime Green"></button>
+            <button class="grad-chip" data-start="#00d4b1" data-end="#00695c" style="background:linear-gradient(90deg,#00d4b1,#00695c)" title="Teal"></button>
+            <button class="grad-chip" data-start="#7c4dff" data-end="#311b92" style="background:linear-gradient(90deg,#7c4dff,#311b92)" title="Indigo"></button>
+            <button class="grad-chip" data-start="#ffab00" data-end="#e65100" style="background:linear-gradient(90deg,#ffab00,#e65100)" title="Amber"></button>
+            <button class="grad-chip" data-start="#ff0080" data-end="#7928ca" style="background:linear-gradient(90deg,#ff0080,#7928ca)" title="Magenta Red"></button>
+            <button class="grad-chip" data-start="#4facfe" data-end="#00f2fe" style="background:linear-gradient(90deg,#4facfe,#00f2fe)" title="Sky"></button>
+            <button class="grad-chip" data-start="#da22ff" data-end="#9733ee" style="background:linear-gradient(90deg,#da22ff,#9733ee)" title="Grape"></button>
+          </div>
+
+          <div class="font-legend">
+            <div class="row"><span>TOP RANKS headline</span><code>Mazzard H Bold</code></div>
+            <div class="row"><span>Batch line · Footer</span><code>Mazzard SemiBold</code></div>
+            <div class="row"><span>Banner · Names · Marks · #ranks · Schools</span><code>GC EPIC PRO</code></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>Rank Entries</h2>
+          <span class="meta" id="rankCountHint">2 entries</span>
+        </div>
+        <div class="card-body">
+          <div class="toolbar">
+            <button class="btn btn-primary btn-sm" id="addRankBtn" type="button">+ Add rank</button>
+            <button class="btn btn-sm" id="preset2Btn" type="button">2 ranks</button>
+            <button class="btn btn-sm" id="preset5Btn" type="button">5 ranks</button>
+            <button class="btn btn-sm" id="preset10Btn" type="button">10 ranks</button>
+            <button class="btn btn-sm" id="pasteBtn" type="button">Paste from Excel</button>
+            <button class="btn btn-sm" id="sortBtn" type="button">Sort by marks</button>
+            <button class="btn btn-sm btn-danger" id="clearRanksBtn" type="button">Clear</button>
+          </div>
+          <label class="opt-row"><input type="checkbox" id="tiesToggle" /> Equal marks share the same rank (e.g. #2, #2, #4)</label>
+          <div class="ranks-list" id="ranksContainer"></div>
+        </div>
+      </div>
+
+      <div class="card" id="assetsCard">
+        <div class="card-head">
+          <h2>Locked Assets (developer only)</h2>
+        </div>
+        <div class="card-body">
+          <div class="asset-row">
+            <div class="asset-info">
+              <div class="asset-title">
+                <span id="bgTitleDot" style="width:8px;height:8px;border-radius:50%;background:#9ca3af;display:inline-block;"></span>
+                Background photo
+              </div>
+              <div class="asset-desc" id="bgStatus">Checking for original background…</div>
+            </div>
+            <label class="btn btn-sm file-btn" id="bgPickLabel">
+              Install
+              <input type="file" id="bgFile" accept="image/*" />
+            </label>
+          </div>
+          <div class="asset-row">
+            <div class="asset-info">
+              <div class="asset-title">
+                <span style="width:8px;height:8px;border-radius:50%;background:#9ca3af;display:inline-block;"></span>
+                Font files
+              </div>
+              <div class="asset-desc">
+                <code>assets/fonts/MazzardH-Bold.otf</code> ·
+                <code>assets/fonts/MazzardH-SemiBold.otf</code> (or <code>MazzardM-SemiBold</code>) ·
+                <code>assets/fonts/GC-EPICPRO-Bold.ttf</code><br>
+                Background photo → <code>assets/bg-original.jpg</code>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="preview-sticky">
+      <div class="card">
+        <div class="card-head">
+          <h2>Live Preview</h2>
+          <div class="preview-head-tools">
+            <span class="layout-badge" id="layoutBadge">2 ranks</span>
+            <select class="input" id="exportSize" title="Export resolution">
+              <option value="2160" selected>2160 px</option>
+              <option value="1080">1080 px</option>
+              <option value="3000">3000 px</option>
+              <option value="4000">4000 px</option>
+            </select>
+            <button class="btn" id="copyImgBtn" type="button" title="Copy image to clipboard">Copy</button>
+            <button class="btn" id="shareBtn" type="button" title="Share image">Share</button>
+            <button class="btn btn-primary" id="downloadBtn" type="button">Download PNG</button>
+          </div>
+        </div>
+        <div class="card-body" style="padding-bottom: 8px;">
+          <div class="canvas-shell">
+            <canvas id="previewCanvas" width="1080" height="1080"></canvas>
+          </div>
+        </div>
+        <div class="preview-foot">
+          <span class="hint">Auto-layout scales rows for 1 → 13+ ranks. Odd last rows are centered.</span>
+          <button class="btn btn-sm btn-ghost" id="copyJsonBtn" type="button">Copy site data JSON</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <dialog class="dlg" id="pasteDialog">
+    <div class="dlg-body">
+      <h3>Paste from Excel</h3>
+      <p>Copy rows with columns <b>Name · School · Marks</b> and paste below. A leading rank column and a header row are ignored automatically.</p>
+      <textarea id="pasteText" placeholder="NIMAL PERERA&#9;ANANDA COLLEGE&#9;68.25"></textarea>
+      <div class="dlg-actions">
+        <button class="btn" id="pasteCancel" type="button">Cancel</button>
+        <button class="btn" id="pasteAppend" type="button">Add to list</button>
+        <button class="btn btn-primary" id="pasteReplace" type="button">Replace list</button>
+      </div>
+    </div>
+  </dialog>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      // ============================================================
+      // FONT ROLE MAP (final)
+      // ============================================================
+      const FONTS = {
+        // Mazzard SemiBold → batch/paper line, footer
+        paper:    "'Mazzard', 'Mazzard M', 'Mazzard H', 'Montserrat', sans-serif",
+        // Mazzard H Bold → TOP RANKS headline
+        topRanks: "'Mazzard H', 'Mazzard', 'Montserrat', sans-serif",
+        // GC EPIC PRO → banner location, student names, marks, #rank, school names
+        display:  "'GC EPIC PRO', 'Mazzard H', 'Montserrat', sans-serif"
+      };
+
+      const BG_ASSET_URLS = [
+        'assets/bg-original.jpg',
+        'assets/bg-original.jpeg',
+        'assets/bg-original.png',
+        'assets/bg-original.webp'
+      ];
+      const BG_STORAGE_KEY = 'topRanksOriginalBg_v1';
+      const BG_OVERLAY_STRENGTH = 1;
+
+      if (!CanvasRenderingContext2D.prototype.roundRect) {
+        CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, r) {
+          let radius = Array.isArray(r) ? r[0] : (r || 0);
+          radius = Math.min(radius, w / 2, h / 2);
+          this.beginPath();
+          this.moveTo(x + radius, y);
+          this.arcTo(x + w, y, x + w, y + h, radius);
+          this.arcTo(x + w, y + h, x, y + h, radius);
+          this.arcTo(x, y + h, x, y, radius);
+          this.arcTo(x, y, x + w, y, radius);
+          this.closePath();
+          return this;
+        };
+      }
+
+      // ============================================================
+      // STATE
+      // ============================================================
+      const state = {
+        batch: '2028',
+        paper: '05',
+        location: 'ANURADHAPURA - SIYATHKA',
+        footer: 'S.K.WELLALA - ADVANCED LEVEL BIOLOGY',
+        gradStart: '#ff00d2',
+        gradEnd: '#8c00b8',
+        ties: false,
+        ranks: [
+          { name: 'STUDENT NAME', school: 'THEIR SCHOOL', marks: 'THEIR MARKS' },
+          { name: 'CHATHUNI DIMANTHIKA', school: 'SWARNAPALI GIRLS NATIONAL COLLEGE', marks: '64.75' }
+        ]
+      };
+
+      const PRESET_2 = [
+        { name: 'STUDENT NAME', school: 'THEIR SCHOOL', marks: 'THEIR MARKS' },
+        { name: 'CHATHUNI DIMANTHIKA', school: 'SWARNAPALI GIRLS NATIONAL COLLEGE', marks: '64.75' }
+      ];
+      const PRESET_5 = [
+        { name: 'NIMAL PERERA', school: 'ANANDA COLLEGE', marks: '68.25' },
+        { name: 'CHATHUNI DIMANTHIKA', school: 'SWARNAPALI GIRLS NATIONAL COLLEGE', marks: '64.75' },
+        { name: 'KASUN KALHARA', school: 'DHARMARAJA COLLEGE', marks: '62.50' },
+        { name: 'SACHINI NETHMINI', school: 'MAHAMAYA GIRLS COLLEGE', marks: '61.80' },
+        { name: 'THARINDU BANDARA', school: "ST. ANTHONY'S COLLEGE", marks: '60.90' }
+      ];
+      const PRESET_10 = [
+        { name: 'SENURI HANSANA', school: 'MAHAMAYA GIRLS COLLEGE', marks: '71.20' },
+        { name: 'NIMAL PERERA', school: 'ANANDA COLLEGE', marks: '68.25' },
+        { name: 'CHATHUNI DIMANTHIKA', school: 'SWARNAPALI GIRLS NATIONAL COLLEGE', marks: '64.75' },
+        { name: 'KASUN KALHARA', school: 'DHARMARAJA COLLEGE', marks: '62.50' },
+        { name: 'SACHINI NETHMINI', school: 'MAHAMAYA GIRLS COLLEGE', marks: '61.80' },
+        { name: 'THARINDU BANDARA', school: "ST. ANTHONY'S COLLEGE", marks: '60.90' },
+        { name: 'DILINI RUWANIKA', school: 'VIJAYA COLLEGE', marks: '60.15' },
+        { name: 'RAVINDU SHASHIKA', school: 'KINGSWOOD COLLEGE', marks: '59.40' },
+        { name: 'IMESHA THARUKA', school: 'GIRLS HIGH SCHOOL KANDY', marks: '58.85' },
+        { name: 'PASINDU MADUSHAN', school: 'RAHULA COLLEGE', marks: '58.40' }
+      ];
+
+      const $ = id => document.getElementById(id);
+      const els = {
+        batchInput: $('batchInput'), paperInput: $('paperInput'),
+        locationInput: $('locationInput'), footerInput: $('footerInput'),
+        gradStart: $('gradStart'), gradEnd: $('gradEnd'),
+        gradStartHex: $('gradStartHex'), gradEndHex: $('gradEndHex'),
+        gradPresets: $('gradPresets'),
+        ranksContainer: $('ranksContainer'), rankCountHint: $('rankCountHint'),
+        addRankBtn: $('addRankBtn'), clearRanksBtn: $('clearRanksBtn'),
+        preset2Btn: $('preset2Btn'), preset5Btn: $('preset5Btn'), preset10Btn: $('preset10Btn'),
+        previewCanvas: $('previewCanvas'), layoutBadge: $('layoutBadge'),
+        downloadBtn: $('downloadBtn'), exportSize: $('exportSize'),
+        copyJsonBtn: $('copyJsonBtn'), toast: $('toast'),
+        bgBadge: $('bgBadge'), fontBadge: $('fontBadge'),
+        bgStatus: $('bgStatus'), bgPickLabel: $('bgPickLabel'), bgFile: $('bgFile'),
+        bgTitleDot: $('bgTitleDot')
+      };
+
+      // ============================================================
+      // FONT LOADING
+      // ============================================================
+      const GC_EPIC_URLS = [
+        'assets/fonts/GC-EPICPRO-Bold.ttf','assets/fonts/GC-EPICPRO-Bold.otf',
+        'assets/fonts/GC-EPICPRO-Bold.woff2','assets/fonts/GC-EPICPRO-Bold.woff',
+        'assets/fonts/GC-EPICPRO.ttf','assets/fonts/GC-EPICPRO.otf',
+        'assets/fonts/GCEPICPRO-Bold.ttf','assets/fonts/GCEPICPRO-Bold.otf'
+      ];
+      const MAZZARD_H_BOLD_URLS = [
+        'assets/fonts/MazzardH-Bold.otf','assets/fonts/MazzardH-Bold.ttf',
+        'assets/fonts/MazzardH-Bold.woff2','assets/fonts/MazzardH-Bold.woff'
+      ];
+      const MAZZARD_SEMI_URLS = [
+        'assets/fonts/MazzardH-SemiBold.otf','assets/fonts/MazzardH-SemiBold.ttf',
+        'assets/fonts/MazzardM-SemiBold.otf','assets/fonts/MazzardM-SemiBold.ttf',
+        'assets/fonts/Mazzard-SemiBold.otf','assets/fonts/Mazzard-SemiBold.ttf',
+        'assets/fonts/MazzardH-SemiBold.woff2','assets/fonts/MazzardM-SemiBold.woff2',
+        'assets/fonts/Mazzard-SemiBold.woff2','assets/fonts/Mazzard-SemiBold.woff'
+      ];
+
+      const FONT_SPECS = [
+        {
+          family: 'GC EPIC PRO',
+          weights: { 900: GC_EPIC_URLS, 800: GC_EPIC_URLS, 700: GC_EPIC_URLS },
+          locals: {
+            900: ['GC EPIC PRO Bold','GC EPIC PRO','GC-EPICPRO-Bold','GC-EPICPRO','GCEPICPRO'],
+            800: ['GC EPIC PRO Bold','GC EPIC PRO','GC-EPICPRO-Bold','GC-EPICPRO','GCEPICPRO'],
+            700: ['GC EPIC PRO Bold','GC EPIC PRO','GC-EPICPRO-Bold','GC-EPICPRO','GCEPICPRO']
+          }
+        },
+        {
+          family: 'Mazzard H',
+          weights: { 700: MAZZARD_H_BOLD_URLS },
+          locals: {
+            700: ['Mazzard H Bold','MazzardH-Bold','Mazzard H','MazzardH']
+          }
+        },
+        {
+          family: 'Mazzard',
+          weights: { 600: MAZZARD_SEMI_URLS },
+          locals: {
+            600: ['Mazzard SemiBold','Mazzard-SemiBold','MazzardSemiBold','Mazzard Semi Bold',
+                  'Mazzard H SemiBold','MazzardH-SemiBold','Mazzard M SemiBold','MazzardM-SemiBold',
+                  'Mazzard H','Mazzard M','Mazzard']
+          }
+        }
+      ];
+
+      const fontLoaded = { 'GC EPIC PRO': false, 'Mazzard H': false, 'Mazzard': false };
+
+      async function loadFontSpec(spec) {
+        let any = false;
+        for (const weight of Object.keys(spec.weights)) {
+          const locals = (spec.locals[weight] || []).map(n => `local("${n}")`);
+          const urls = spec.weights[weight].map(u => `url("${u}")`);
+          const sources = locals.concat(urls).join(', ');
+          try {
+            const ff = new FontFace(spec.family, sources, { weight: String(weight), style: 'normal' });
+            await ff.load();
+            document.fonts.add(ff);
+            any = true;
+          } catch (e) { /* try next weight / source */ }
+        }
+        return any;
+      }
+
+      async function initFonts() {
+        const results = await Promise.all(FONT_SPECS.map(s => loadFontSpec(s)));
+        FONT_SPECS.forEach((s, i) => { fontLoaded[s.family] = results[i]; });
+        updateFontBadge();
+        renderPreview();
+      }
+
+      function updateFontBadge() {
+        const g = fontLoaded['GC EPIC PRO'];
+        const h = fontLoaded['Mazzard H'];
+        const s = fontLoaded['Mazzard'];
+        const dot = '<span class="dot"></span>';
+        const all = g && h && s;
+        els.fontBadge.innerHTML = dot + `Fonts: GC ${g ? '✓' : '✗'} · H-Bold ${h ? '✓' : '✗'} · SemiBold ${s ? '✓' : '✗'}`;
+        els.fontBadge.className = 'status-pill ' + (all ? 'ok' : 'warn');
+      }
+
+      // ============================================================
+      // BACKGROUND
+      // ============================================================
+      let origBgImg = null;
+      let bgSource = 'none';
+      const bgCacheMap = new Map(); // size -> canvas
+
+      function tryLoadImage(url) {
+        return new Promise((resolve, reject) => {
+          const img = new Image();
+          img.crossOrigin = 'anonymous';
+          img.onload = () => resolve(img);
+          img.onerror = () => reject(new Error('image load failed: ' + url));
+          img.src = url;
+        });
+      }
+
+      async function initBackground() {
+        for (const url of BG_ASSET_URLS) {
+          try {
+            origBgImg = await tryLoadImage(url);
+            bgSource = 'asset';
+            bgCacheMap.clear();
+            updateBgUI();
+            renderPreview();
+            return;
+          } catch (e) { /* try next */ }
+        }
+        try {
+          const saved = localStorage.getItem(BG_STORAGE_KEY);
+          if (saved) {
+            origBgImg = await tryLoadImage(saved);
+            bgSource = 'local';
+            bgCacheMap.clear();
+            updateBgUI();
+            renderPreview();
+            return;
+          }
+        } catch (e) { /* private mode */ }
+        bgSource = 'fallback';
+        updateBgUI();
+        renderPreview();
+      }
+
+      function updateBgUI() {
+        const dot = '<span class="dot"></span>';
+        if (bgSource === 'asset') {
+          els.bgBadge.innerHTML = dot + 'Background: Original ✓';
+          els.bgBadge.className = 'status-pill ok';
+          els.bgStatus.innerHTML = 'Loaded from <code>assets/bg-original.jpg</code> — locked for all posts.';
+          els.bgTitleDot.style.background = '#10b981';
+          els.bgPickLabel.classList.add('hidden');
+        } else if (bgSource === 'local') {
+          els.bgBadge.innerHTML = dot + 'Background: Original ✓';
+          els.bgBadge.className = 'status-pill ok';
+          els.bgStatus.innerHTML = 'Installed on this device — locked for all posts.';
+          els.bgTitleDot.style.background = '#10b981';
+          els.bgPickLabel.classList.add('hidden');
+        } else {
+          els.bgBadge.innerHTML = dot + 'Background: Fallback';
+          els.bgBadge.className = 'status-pill warn';
+          els.bgStatus.innerHTML = 'Original not found. Showing built-in fallback. Add <code>assets/bg-original.jpg</code> or install once below.';
+          els.bgTitleDot.style.background = '#f59e0b';
+          if (IS_DEV) els.bgPickLabel.classList.remove('hidden');
+          else {
+            els.bgPickLabel.classList.add('hidden');
+            els.bgStatus.textContent = 'Original background not installed. Ask the developer to add it.';
+          }
+        }
+      }
+
+      function fileToDataURL(file) {
+        return new Promise((resolve, reject) => {
+          const fr = new FileReader();
+          fr.onload = () => resolve(fr.result);
+          fr.onerror = () => reject(new Error('file read failed'));
+          fr.readAsDataURL(file);
+        });
+      }
+
+      async function installBgFromFile(file) {
+        if (!IS_DEV) { showToast('Only the developer can install the background'); return; }
+        try {
+          const dataUrl = await fileToDataURL(file);
+          const img = await tryLoadImage(dataUrl);
+          const maxDim = 2160;
+          const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+          const c = document.createElement('canvas');
+          c.width = Math.max(1, Math.round(img.width * scale));
+          c.height = Math.max(1, Math.round(img.height * scale));
+          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+          const jpeg = c.toDataURL('image/jpeg', 0.92);
+          try { localStorage.setItem(BG_STORAGE_KEY, jpeg); } catch (e) {}
+          origBgImg = await tryLoadImage(jpeg);
+          bgSource = 'local';
+          bgCacheMap.clear();
+          updateBgUI();
+          renderPreview();
+          showToast('Original background installed');
+        } catch (e) {
+          showToast('Could not load that image');
+        }
+      }
+
+      // ============================================================
+      // TEXT HELPERS
+      // ============================================================
+      function fitText(ctx, text, maxWidth, baseSize, weight, family, minSize = 8) {
+        let size = baseSize;
+        const str = String(text ?? '');
+        while (size > minSize) {
+          ctx.font = `${weight} ${size}px ${family}`;
+          if (ctx.measureText(str).width <= maxWidth) return size;
+          size -= 1;
+        }
+        ctx.font = `${weight} ${minSize}px ${family}`;
+        return minSize;
+      }
+
+      function measureTracked(ctx, text, tracking) {
+        let w = 0;
+        for (let i = 0; i < text.length; i++) {
+          w += ctx.measureText(text[i]).width;
+          if (i < text.length - 1) w += tracking;
+        }
+        return w;
+      }
+
+      function fitTracked(ctx, text, maxWidth, baseSize, weight, family, trackingRatio, minSize = 8) {
+        let size = baseSize;
+        const str = String(text ?? '');
+        while (size > minSize) {
+          ctx.font = `${weight} ${size}px ${family}`;
+          const tr = size * trackingRatio;
+          const w = measureTracked(ctx, str, tr);
+          if (w <= maxWidth) return { size, tracking: tr, width: w };
+          size -= 1;
+        }
+        ctx.font = `${weight} ${minSize}px ${family}`;
+        const tr = minSize * trackingRatio;
+        return { size: minSize, tracking: tr, width: measureTracked(ctx, str, tr) };
+      }
+
+      function drawTracked(ctx, text, x, y, tracking, align) {
+        const str = String(text ?? '');
+        const total = measureTracked(ctx, str, tracking);
+        let startX = x;
+        if (align === 'center') startX = x - total / 2;
+        else if (align === 'right') startX = x - total;
+        const prevAlign = ctx.textAlign;
+        ctx.textAlign = 'left';
+        let cx = startX;
+        for (let i = 0; i < str.length; i++) {
+          ctx.fillText(str[i], cx, y);
+          cx += ctx.measureText(str[i]).width + tracking;
+        }
+        ctx.textAlign = prevAlign;
+        return total;
+      }
+
+      // ============================================================
+      // BACKGROUND DRAWING
+      // ============================================================
+      function drawCover(ctx, img, W, H) {
+        const ir = img.width / img.height;
+        const cr = W / H;
+        let dw, dh, dx, dy;
+        if (ir > cr) { dh = H; dw = H * ir; dx = (W - dw) / 2; dy = 0; }
+        else { dw = W; dh = W / ir; dx = 0; dy = (H - dh) / 2; }
+        ctx.drawImage(img, dx, dy, dw, dh);
+      }
+
+      function drawProceduralScene(ctx, W, H) {
+        ctx.fillStyle = '#070707'; ctx.fillRect(0, 0, W, H);
+        const bwX = 235, bwY = 560, bwW = 610, bwH = 220;
+
+        const wallGrad = ctx.createLinearGradient(0, bwY, 0, bwY + bwH);
+        wallGrad.addColorStop(0, '#1b1b1b'); wallGrad.addColorStop(0.6, '#242424'); wallGrad.addColorStop(1, '#151515');
+        ctx.fillStyle = wallGrad; ctx.fillRect(bwX, bwY, bwW, bwH);
+
+        ctx.fillStyle = '#121212';
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(bwX, bwY); ctx.lineTo(bwX, bwY + bwH); ctx.lineTo(0, H); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#0e0e0e';
+        ctx.beginPath(); ctx.moveTo(W, 0); ctx.lineTo(bwX + bwW, bwY); ctx.lineTo(bwX + bwW, bwY + bwH); ctx.lineTo(W, H); ctx.closePath(); ctx.fill();
+
+        const ceilGrad = ctx.createLinearGradient(0, 0, 0, bwY);
+        ceilGrad.addColorStop(0, '#050505'); ceilGrad.addColorStop(1, '#181818');
+        ctx.fillStyle = ceilGrad;
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(W, 0); ctx.lineTo(bwX + bwW, bwY); ctx.lineTo(bwX, bwY); ctx.closePath(); ctx.fill();
+
+        ctx.fillStyle = 'rgba(255,255,255,0.025)'; ctx.fillRect(0, 180, 95, 480);
+        ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(95, 200, 30, 420);
+        ctx.fillStyle = 'rgba(255,255,255,0.02)'; ctx.fillRect(125, 320, 80, 320);
+
+        ctx.strokeStyle = 'rgba(255,255,255,0.05)'; ctx.lineWidth = 1.5;
+        for (let i = -3; i <= 3; i++) {
+          ctx.beginPath(); ctx.moveTo(W / 2 + i * 130, 0); ctx.lineTo(W / 2 + i * 42, bwY); ctx.stroke();
+        }
+        for (const y of [120, 240, 360, 470]) {
+          const ratio = y / bwY;
+          const half = (W / 2) * (1 - ratio * 0.65);
+          ctx.beginPath(); ctx.moveTo(W / 2 - half, y); ctx.lineTo(W / 2 + half, y); ctx.stroke();
+        }
+
+        const screenGrad = ctx.createLinearGradient(bwX + 120, bwY + 30, bwX + bwW - 120, bwY + bwH - 30);
+        screenGrad.addColorStop(0, '#262626'); screenGrad.addColorStop(1, '#1e1e1e');
+        ctx.fillStyle = screenGrad; ctx.fillRect(bwX + 95, bwY + 22, bwW - 190, bwH - 45);
+
+        ctx.fillStyle = '#090909'; ctx.fillRect(bwX + bwW - 150, bwY + 58, 82, 150);
+        ctx.fillStyle = '#141414'; ctx.fillRect(bwX + bwW - 190, bwY + 70, 52, 72);
+        ctx.fillStyle = 'rgba(255,255,255,0.08)';
+        for (let r = 0; r < 4; r++) for (let c = 0; c < 3; c++) ctx.fillRect(bwX + bwW - 185 + c * 15, bwY + 75 + r * 15, 11, 11);
+
+        ctx.fillStyle = '#0c0c0c';
+        ctx.fillRect(bwX + 55, bwY + 95, 58, 115);
+        ctx.fillRect(bwX + 115, bwY + 125, 70, 85);
+
+        const spX = bwX + bwW * 0.5 + 5;
+        const spY = bwY + 18;
+        ctx.fillStyle = '#111111';
+        ctx.beginPath(); ctx.arc(spX, spY + 12, 11, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.roundRect(spX - 17, spY + 25, 34, 62, 8); ctx.fill();
+        ctx.fillRect(spX - 12, spY + 82, 9, 55);
+        ctx.fillRect(spX + 3, spY + 82, 9, 55);
+        ctx.fillStyle = 'rgba(255,255,255,0.06)';
+        ctx.fillRect(spX + 6, spY + 28, 4, 54);
+
+        function drawFan(x, yTop, rodLen, hubR, bladeLen, alpha) {
+          ctx.save(); ctx.globalAlpha = alpha;
+          ctx.strokeStyle = '#2a2a2a'; ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.moveTo(x, yTop); ctx.lineTo(x, yTop + rodLen); ctx.stroke();
+          const hy = yTop + rodLen;
+          ctx.fillStyle = '#333333'; ctx.beginPath(); ctx.arc(x, hy, hubR, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#222222';
+          for (let a = 0; a < 3; a++) {
+            const ang = a * ((Math.PI * 2) / 3) + 0.4;
+            ctx.save(); ctx.translate(x, hy); ctx.rotate(ang);
+            ctx.beginPath(); ctx.ellipse(bladeLen * 0.5, 0, bladeLen * 0.55, hubR * 0.45, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.restore();
+          }
+          ctx.fillStyle = 'rgba(255,255,255,0.35)';
+          ctx.beginPath(); ctx.arc(x, hy + hubR + 14, 3.5, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+        }
+        drawFan(218, 165, 150, 9, 54, 0.85);
+        drawFan(370, 370, 150, 6, 36, 0.65);
+        drawFan(600, 385, 145, 6, 36, 0.65);
+        drawFan(790, 340, 120, 5, 28, 0.45);
+
+        ctx.fillStyle = 'rgba(255,255,255,0.16)';
+        for (let i = 0; i < 8; i++) {
+          const yy = 360 + i * 22;
+          const spread = 150 - i * 8;
+          ctx.beginPath(); ctx.arc(W / 2 - spread, yy, 2.2, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(W / 2 + spread, yy, 2.2, 0, Math.PI * 2); ctx.fill();
+        }
+
+        let seed = 42;
+        const rand = () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };
+
+        ctx.strokeStyle = 'rgba(255,255,255,0.04)'; ctx.lineWidth = 2;
+        for (const y of [725, 768, 818, 882, 962]) {
+          ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+        }
+
+        const audienceRows = [
+          { y: 700, r: 12, count: 18 }, { y: 735, r: 15, count: 16 },
+          { y: 780, r: 19, count: 14 }, { y: 835, r: 24, count: 12 },
+          { y: 905, r: 30, count: 10 }, { y: 990, r: 38, count: 9 }
+        ];
+        for (const row of audienceRows) {
+          const step = W / row.count;
+          for (let i = 0; i < row.count; i++) {
+            const cx = i * step + step / 2 + (rand() - 0.5) * 14;
+            const cy = row.y + (rand() - 0.5) * 8;
+            const rr = row.r * (0.9 + rand() * 0.2);
+            const shirtShade = Math.floor(8 + rand() * 18);
+            ctx.fillStyle = `rgb(${shirtShade},${shirtShade},${shirtShade})`;
+            ctx.beginPath(); ctx.roundRect(cx - rr * 1.55, cy + rr * 0.55, rr * 3.1, rr * 2.6, rr * 0.75); ctx.fill();
+            const headShade = Math.max(5, shirtShade - 3);
+            ctx.fillStyle = `rgb(${headShade},${headShade},${headShade})`;
+            ctx.beginPath(); ctx.arc(cx, cy, rr, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#080808';
+            ctx.beginPath(); ctx.arc(cx, cy - rr * 0.15, rr * 0.95, Math.PI, Math.PI * 2); ctx.fill();
+          }
+        }
+
+        function drawBackPerson(x, y, w, h, shade) {
+          ctx.fillStyle = `rgb(${shade},${shade},${shade})`;
+          ctx.beginPath(); ctx.roundRect(x - w / 2, y, w, h, w * 0.35); ctx.fill();
+          ctx.fillStyle = '#0a0a0a';
+          ctx.beginPath(); ctx.arc(x, y + 6, w * 0.32, 0, Math.PI * 2); ctx.fill();
+        }
+        drawBackPerson(180, 965, 175, 200, 38);
+        drawBackPerson(455, 980, 115, 180, 28);
+        drawBackPerson(630, 995, 140, 160, 18);
+        drawBackPerson(900, 970, 155, 190, 26);
+
+        ctx.save();
+        ctx.fillStyle = 'rgba(255,255,255,0.06)';
+        ctx.font = 'italic 700 18px sans-serif';
+        ctx.translate(630, 1025); ctx.rotate(-0.08);
+        ctx.fillText('Moodaily', -40, 0);
+        ctx.restore();
+
+        ctx.fillStyle = 'rgba(0,0,0,0.40)';
+        ctx.fillRect(0, 0, W, H);
+      }
+
+      function drawFixedBackground(ctx, W, H) {
+        ctx.save();
+        if (origBgImg) drawCover(ctx, origBgImg, W, H);
+        else drawProceduralScene(ctx, W, H);
+
+        ctx.save();
+        ctx.globalAlpha = BG_OVERLAY_STRENGTH;
+
+        const overlay = ctx.createLinearGradient(0, 0, 0, H);
+        overlay.addColorStop(0, 'rgba(0,0,0,1)');
+        overlay.addColorStop(0.20, 'rgba(0,0,0,1)');
+        overlay.addColorStop(0.30, 'rgba(0,0,0,0.90)');
+        overlay.addColorStop(0.44, 'rgba(0,0,0,0.60)');
+        overlay.addColorStop(0.60, 'rgba(0,0,0,0.36)');
+        overlay.addColorStop(0.80, 'rgba(0,0,0,0.22)');
+        overlay.addColorStop(1, 'rgba(0,0,0,0.38)');
+        ctx.fillStyle = overlay; ctx.fillRect(0, 0, W, H);
+
+        const vig = ctx.createRadialGradient(W / 2, H / 2, W * 0.28, W / 2, H / 2, W * 0.78);
+        vig.addColorStop(0, 'rgba(0,0,0,0)');
+        vig.addColorStop(1, 'rgba(0,0,0,0.5)');
+        ctx.fillStyle = vig; ctx.fillRect(0, 0, W, H);
+
+        ctx.restore();
+        ctx.restore();
+      }
+
+      function getBackgroundCanvas(size) {
+        if (!bgCacheMap.has(size)) {
+          const c = document.createElement('canvas');
+          c.width = size; c.height = size;
+          const bctx = c.getContext('2d');
+          bctx.scale(size / 1080, size / 1080);
+          drawFixedBackground(bctx, 1080, 1080);
+          bgCacheMap.set(size, c);
+        }
+        return bgCacheMap.get(size);
+      }
+
+      // ============================================================
+      // LAYOUT TIERS
+      // ============================================================
+      function getLayoutTier(n) {
+        if (n <= 2) return { id: 'large', label: 'Large single column' };
+        if (n <= 4) return { id: 'medium', label: 'Medium single column' };
+        if (n <= 8) return { id: 'grid2', label: '2-column grid' };
+        if (n <= 12) return { id: 'grid2dense', label: '2-column dense' };
+        return { id: 'grid3', label: '3-column dense' };
+      }
+
+      // ============================================================
+      // RANK CELL
+      // ============================================================
+      function drawRankCell(ctx, item, index, box, style, cfg) {
+        const { x, y, w, h } = box;
+        const { rankFont, nameFont, schoolFont, marksFont, rankW, dividerH, divGap, textGap } = style;
+
+        const rankText = `#${item.__rank != null ? item.__rank : index + 1}`;
+        const nameText = String(item.name || '').toUpperCase().trim();
+        const schoolText = String(item.school || '').toUpperCase().trim();
+        const marksText = String(item.marks || '').toUpperCase().trim();
+
+        ctx.save();
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'alphabetic';
+
+        // Rank number → GC EPIC PRO
+        const rSize = fitText(ctx, rankText, rankW, rankFont, '800', FONTS.display, Math.max(8, rankFont * 0.42));
+        ctx.fillStyle = '#ffffff';
+        const rankY = y + h / 2 + rSize * 0.34;
+        ctx.fillText(rankText, x, rankY);
+
+        // Divider
+        const divX = x + rankW + divGap;
+        const effDivH = Math.min(dividerH, h * 0.75);
+        ctx.strokeStyle = 'rgba(255,255,255,0.82)';
+        ctx.lineWidth = Math.max(1.3, rSize * 0.015);
+        ctx.beginPath();
+        ctx.moveTo(divX, y + (h - effDivH) / 2);
+        ctx.lineTo(divX, y + (h + effDivH) / 2);
+        ctx.stroke();
+
+        const tx = divX + textGap;
+        const tw = (x + w) - tx;
+        const hasSchool = schoolText.length > 0;
+        const hasMarks = marksText.length > 0;
+
+        const nameBaseline = hasSchool
+          ? y + h / 2 - schoolFont * 0.68
+          : y + h / 2 + nameFont * 0.34;
+        const schoolBaseline = y + h / 2 + nameFont * 0.48;
+
+        // Marks (right-aligned) → GC EPIC PRO
+        let marksW = 0;
+        if (hasMarks) {
+          const maxMarksW = tw * (rankW < 60 ? 0.34 : 0.46);
+          fitText(ctx, marksText, maxMarksW, marksFont, '800', FONTS.display, Math.max(8, marksFont * 0.45));
+          marksW = ctx.measureText(marksText).width;
+
+          ctx.fillStyle = '#ffffff';
+          ctx.textAlign = 'right';
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect((x + w) - maxMarksW - 2, y, maxMarksW + 4, h);
+          ctx.clip();
+          ctx.fillText(marksText, x + w, nameBaseline);
+          ctx.restore();
+        }
+
+        // Student name → GC EPIC PRO
+        const marksGap = hasMarks ? Math.max(8, marksFont * 0.45) : 0;
+        const maxNameW = Math.max(tw * 0.22, tw - marksW - marksGap);
+        if (nameText) {
+          fitText(ctx, nameText, maxNameW, nameFont, '800', FONTS.display, Math.max(8, nameFont * 0.45));
+          ctx.fillStyle = '#ffffff';
+          ctx.textAlign = 'left';
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(tx, y, maxNameW + 2, h);
+          ctx.clip();
+          ctx.fillText(nameText, tx, nameBaseline);
+          ctx.restore();
+        }
+
+        // School → GC EPIC PRO, gradient start color
+        if (hasSchool) {
+          fitText(ctx, schoolText, tw, schoolFont, '800', FONTS.display, Math.max(7, schoolFont * 0.45));
+          ctx.fillStyle = cfg.gradStart;
+          ctx.textAlign = 'left';
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(tx, y, tw + 2, h);
+          ctx.clip();
+          ctx.fillText(schoolText, tx, schoolBaseline);
+          ctx.restore();
+        }
+
+        ctx.restore();
+      }
+
+      // ============================================================
+      // GRID PLACEMENT (centers partial last rows)
+      // ============================================================
+      function gridCellX(i, n, cols, gridX, gridW, colW, colGap) {
+        const rows = Math.ceil(n / cols);
+        const r = Math.floor(i / cols);
+        const c = i % cols;
+        const lastRow = rows - 1;
+        const lastRowCount = n - lastRow * cols; // 1..cols
+
+        if (r === lastRow && lastRowCount < cols) {
+          // Center the partial last row horizontally
+          const rowW = lastRowCount * colW + (lastRowCount - 1) * colGap;
+          const rowStartX = gridX + (gridW - rowW) / 2;
+          return rowStartX + c * (colW + colGap);
+        }
+        return gridX + c * (colW + colGap);
+      }
+
+      function drawRankRows(ctx, ranks, cfg) {
+        const n = ranks.length;
+        if (n === 0) {
+          ctx.save();
+          ctx.fillStyle = 'rgba(255,255,255,0.25)';
+          ctx.font = `700 28px ${FONTS.display}`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('NO RANKS ADDED YET', 540, 640);
+          ctx.restore();
+          return;
+        }
+
+        const tier = getLayoutTier(n);
+
+        if (tier.id === 'large') {
+          const rowX = 125, rowW = 860, rankW = 172;
+          const rowH = 158;
+          const gap = 22;
+          const startY = n === 1 ? 380 : 318;
+          const style = {
+            rankFont: 128, nameFont: 41, schoolFont: 25, marksFont: 39,
+            rankW, dividerH: 112, divGap: 7, textGap: 24
+          };
+          ranks.forEach((item, i) => {
+            const y = startY + i * (rowH + gap);
+            drawRankCell(ctx, item, i, { x: rowX, y, w: rowW, h: rowH }, style, cfg);
+          });
+        } else if (tier.id === 'medium') {
+          const rowX = 125, rowW = 860, rankW = 160;
+          const topY = 306, bottomY = 986, totalH = bottomY - topY;
+          const gap = 16;
+          const rowH = Math.min(172, (totalH - gap * (n - 1)) / n);
+          const startY = topY + (totalH - (rowH * n + gap * (n - 1))) / 2;
+          const style = {
+            rankFont: 98, nameFont: 34, schoolFont: 22, marksFont: 32,
+            rankW, dividerH: 92, divGap: 6, textGap: 22
+          };
+          ranks.forEach((item, i) => {
+            const y = startY + i * (rowH + gap);
+            drawRankCell(ctx, item, i, { x: rowX, y, w: rowW, h: rowH }, style, cfg);
+          });
+        } else if (tier.id === 'grid2' || tier.id === 'grid2dense') {
+          const dense = tier.id === 'grid2dense';
+          const cols = 2;
+          const gridX = 54, gridW = 972, colGap = 30;
+          const colW = (gridW - colGap) / 2;
+          const topY = 302, bottomY = 990, totalH = bottomY - topY;
+          const rows = Math.ceil(n / cols);
+          const rowGap = dense ? 12 : 18;
+          const rawCellH = (totalH - rowGap * (rows - 1)) / rows;
+          const cellH = Math.min(dense ? 110 : 150, rawCellH);
+          const startY = topY + (totalH - (cellH * rows + rowGap * (rows - 1))) / 2;
+
+          const style = dense ? {
+            rankFont: 46, nameFont: 20, schoolFont: 13, marksFont: 18,
+            rankW: 56, dividerH: 56, divGap: 5, textGap: 14
+          } : {
+            rankFont: 60, nameFont: 25, schoolFont: 15.5, marksFont: 22,
+            rankW: 70, dividerH: 78, divGap: 6, textGap: 16
+          };
+
+          ranks.forEach((item, i) => {
+            const r = Math.floor(i / cols);
+            const x = gridCellX(i, n, cols, gridX, gridW, colW, colGap);
+            const y = startY + r * (cellH + rowGap);
+            drawRankCell(ctx, item, i, { x, y, w: colW, h: cellH }, style, cfg);
+          });
+        } else {
+          // grid3
+          const cols = 3;
+          const gridX = 40, gridW = 1000, colGap = 20;
+          const colW = (gridW - colGap * 2) / 3;
+          const topY = 302, bottomY = 990, totalH = bottomY - topY;
+          const rows = Math.ceil(n / cols);
+          const rowGap = 10;
+          const rawCellH = (totalH - rowGap * (rows - 1)) / rows;
+          const cellH = Math.min(120, rawCellH);
+          const startY = topY + Math.max(0, (totalH - (cellH * rows + rowGap * (rows - 1))) / 2);
+
+          const style = {
+            rankFont: 34, nameFont: 16, schoolFont: 11, marksFont: 14,
+            rankW: 42, dividerH: 44, divGap: 5, textGap: 11
+          };
+
+          ranks.forEach((item, i) => {
+            const r = Math.floor(i / cols);
+            const x = gridCellX(i, n, cols, gridX, gridW, colW, colGap);
+            const y = startY + r * (cellH + rowGap);
+            drawRankCell(ctx, item, i, { x, y, w: colW, h: cellH }, style, cfg);
+          });
+        }
+      }
+
+      // ============================================================
+      // MAIN RENDER (1080 × 1080 logical space)
+      // ============================================================
+      function drawPost(ctx, cfg, bgSize = 2160) {
+        const W = 1080, H = 1080;
+        ctx.save();
+        ctx.drawImage(getBackgroundCanvas(bgSize), 0, 0, W, H);
+
+        // ---- Batch / Paper line (Mazzard SemiBold) ----
+        // Gradient line passes through the exact vertical middle of the text (both use headerY).
+        const bpText = `${(cfg.batch || '').trim()} PAPER ${(cfg.paper || '').trim()}`
+          .replace(/\s+/g, ' ').trim().toUpperCase();
+
+        const bpFit = fitTracked(ctx, bpText, 820, 30, '600', FONTS.paper, 0.06, 14);
+        ctx.font = `600 ${bpFit.size}px ${FONTS.paper}`;
+        const bpW = bpFit.width;
+        const headerY = 46;
+        const halfGap = bpW / 2 + 22;
+
+        const lineGrad = ctx.createLinearGradient(0, 0, W, 0);
+        lineGrad.addColorStop(0, cfg.gradStart);
+        lineGrad.addColorStop(1, cfg.gradEnd);
+        ctx.strokeStyle = lineGrad;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(0, headerY);
+        ctx.lineTo(Math.max(0, 540 - halfGap), headerY);
+        ctx.moveTo(Math.min(W, 540 + halfGap), headerY);
+        ctx.lineTo(W, headerY);
+        ctx.stroke();
+
+        const bpGrad = ctx.createLinearGradient(540 - bpW / 2, 0, 540 + bpW / 2, 0);
+        bpGrad.addColorStop(0, cfg.gradStart);
+        bpGrad.addColorStop(1, cfg.gradEnd);
+        ctx.fillStyle = bpGrad;
+        ctx.textBaseline = 'middle';
+        drawTracked(ctx, bpText, 540, headerY, bpFit.tracking, 'center');
+
+        // ---- TOP RANKS (Mazzard H Bold) ----
+        ctx.save();
+        fitText(ctx, 'TOP RANKS', 940, 106, '700', FONTS.topRanks, 56);
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'alphabetic';
+        ctx.shadowColor = 'rgba(0,0,0,0.9)';
+        ctx.shadowBlur = 18;
+        ctx.shadowOffsetY = 6;
+
+        const trGrad = ctx.createLinearGradient(0, 82, 0, 172);
+        trGrad.addColorStop(0, '#ffffff');
+        trGrad.addColorStop(0.55, '#f0f0f0');
+        trGrad.addColorStop(1, '#a3a3a3');
+        ctx.fillStyle = trGrad;
+        ctx.fillText('TOP RANKS', 540, 162);
+        ctx.restore();
+
+        // ---- Gradient banner → GC EPIC PRO ----
+        const bannerY = 172, bannerH = 84;
+        const bannerGrad = ctx.createLinearGradient(0, 0, W, 0);
+        bannerGrad.addColorStop(0, cfg.gradStart);
+        bannerGrad.addColorStop(1, cfg.gradEnd);
+        ctx.fillStyle = bannerGrad;
+        ctx.fillRect(0, bannerY, W, bannerH);
+
+        const locText = String(cfg.location || '').toUpperCase().trim();
+        if (locText) {
+          ctx.save();
+          fitText(ctx, locText, 980, 36, '800', FONTS.display, 18);
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillStyle = '#ffffff';
+          ctx.shadowColor = 'rgba(0,0,0,0.35)';
+          ctx.shadowBlur = 6;
+          ctx.shadowOffsetY = 2;
+          ctx.fillText(locText, 540, bannerY + bannerH / 2 + 1);
+          ctx.restore();
+        }
+
+        // ---- Rank rows ----
+        const rawRanks = cfg.ranks || [];
+        const rk = computeRanks(rawRanks, !!cfg.ties);
+        drawRankRows(ctx, rawRanks.map((r, i) => ({ ...r, __rank: rk[i] })), cfg);
+
+        // ---- Footer (Mazzard SemiBold, tracked, moved lower) ----
+        const footerText = String(cfg.footer || '').toUpperCase().trim();
+        if (footerText) {
+          ctx.save();
+          const fFit = fitTracked(ctx, footerText, 920, 21, '600', FONTS.paper, 0.07, 10);
+          ctx.font = `600 ${fFit.size}px ${FONTS.paper}`;
+          ctx.fillStyle = cfg.gradStart;
+          ctx.textBaseline = 'alphabetic';
+          drawTracked(ctx, footerText, 540, 1056, fFit.tracking, 'center');
+          ctx.restore();
+        }
+
+        ctx.restore();
+      }
+
+      // ============================================================
+      // PREVIEW
+      // ============================================================
+      let rafId = 0;
+      function renderPreview() {
+        if (rafId) return;
+        rafId = requestAnimationFrame(() => { rafId = 0; renderPreviewNow(); });
+      }
+      function renderPreviewNow() {
+        const canvas = els.previewCanvas;
+        const ctx = canvas.getContext('2d');
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        drawPost(ctx, state, 2160);
+
+        const n = state.ranks.length;
+        const tier = getLayoutTier(n);
+        els.layoutBadge.textContent = `${n} ${n === 1 ? 'rank' : 'ranks'} · ${tier.label}`;
+        scheduleSave();
+      }
+
+      // ============================================================
+      // RANK EDITOR
+      // ============================================================
+      function escapeAttr(str) {
+        return String(str || '')
+          .replace(/&/g, '&amp;').replace(/"/g, '&quot;')
+          .replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      }
+
+      function renderRankEditor() {
+        const container = els.ranksContainer;
+        container.innerHTML = '';
+        state.ranks.forEach((rank, idx) => {
+          const card = document.createElement('div');
+          card.className = 'rank-card';
+          card.dataset.index = idx;
+          card.innerHTML = `
+            <div class="rank-card-head">
+              <span class="rank-badge">#${idx + 1}</span>
+              <div class="rank-actions">
+                <button class="btn btn-sm btn-icon" type="button" data-action="up" title="Move up" ${idx === 0 ? 'disabled' : ''}>↑</button>
+                <button class="btn btn-sm btn-icon" type="button" data-action="down" title="Move down" ${idx === state.ranks.length - 1 ? 'disabled' : ''}>↓</button>
+                <button class="btn btn-sm btn-icon btn-danger" type="button" data-action="remove" title="Remove">✕</button>
+              </div>
+            </div>
+            <div class="rank-fields">
+              <div class="field">
+                <input class="input" type="text" data-field="name" placeholder="Student name" value="${escapeAttr(rank.name)}" />
+              </div>
+              <div class="field">
+                <input class="input" type="text" data-field="marks" placeholder="Marks" value="${escapeAttr(rank.marks)}" />
+              </div>
+              <div class="field school-field">
+                <input class="input" type="text" data-field="school" placeholder="School name" value="${escapeAttr(rank.school)}" />
+              </div>
+            </div>
+          `;
+          container.appendChild(card);
+        });
+        els.rankCountHint.textContent = `${state.ranks.length} ${state.ranks.length === 1 ? 'entry' : 'entries'}` + (state.ranks.length > 30 ? ' · too many for one post' : '');
+      }
+
+      function updateColorUI() {
+        els.gradStart.value = state.gradStart;
+        els.gradEnd.value = state.gradEnd;
+        els.gradStartHex.textContent = state.gradStart.toUpperCase();
+        els.gradEndHex.textContent = state.gradEnd.toUpperCase();
+        document.querySelectorAll('.grad-chip').forEach(chip => {
+          const match =
+            chip.dataset.start.toLowerCase() === state.gradStart.toLowerCase() &&
+            chip.dataset.end.toLowerCase() === state.gradEnd.toLowerCase();
+          chip.classList.toggle('active', match);
+        });
+      }
+
+      function syncHeaderInputs() {
+        els.batchInput.value = state.batch;
+        els.paperInput.value = state.paper;
+        els.locationInput.value = state.location;
+        els.footerInput.value = state.footer;
+      }
+
+      // ============================================================
+      // EXPORT
+      // ============================================================
+      function buildCanvas(data, size) {
+        const canvas = document.createElement('canvas');
+        canvas.width = size; canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        ctx.scale(size / 1080, size / 1080);
+        drawPost(ctx, data, size);
+        return canvas;
+      }
+      function canvasToBlob(canvas) {
+        return new Promise(res => canvas.toBlob(res, 'image/png'));
+      }
+      function fileNameFor(data, size) {
+        const b = String(data.batch || 'batch').trim().replace(/[^a-z0-9]/gi, '') || 'batch';
+        const p = String(data.paper || 'paper').trim().replace(/[^a-z0-9]/gi, '') || 'paper';
+        return `top-ranks-${b}-paper-${p}-${size}px.png`;
+      }
+      async function makeBlob(size) {
+        try {
+          const blob = await canvasToBlob(buildCanvas(state, size));
+          if (!blob) throw new Error('empty');
+          return blob;
+        } catch (err) {
+          showToast('Export failed: background may be cross-origin. Host it on your site or install once.');
+          return null;
+        }
+      }
+      async function exportPNG(size) {
+        const name = fileNameFor(state, size);
+        const blob = await makeBlob(size);
+        if (!blob) return;
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.download = name; a.href = url;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 5000);
+        showToast(`Downloaded ${size}×${size} PNG`);
+      }
+
+      let toastTimer = null;
+      function showToast(msg) {
+        els.toast.textContent = msg;
+        els.toast.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => els.toast.classList.remove('show'), 2600);
+      }
+
+      // ============================================================
+      // EVENTS
+      // ============================================================
+      function bindEvents() {
+        els.batchInput.addEventListener('input', e => { state.batch = e.target.value; renderPreview(); });
+        els.paperInput.addEventListener('input', e => { state.paper = e.target.value; renderPreview(); });
+        els.locationInput.addEventListener('input', e => { state.location = e.target.value; renderPreview(); });
+        els.footerInput.addEventListener('input', e => { state.footer = e.target.value; renderPreview(); });
+
+        els.gradStart.addEventListener('input', e => { state.gradStart = e.target.value; updateColorUI(); renderPreview(); });
+        els.gradEnd.addEventListener('input', e => { state.gradEnd = e.target.value; updateColorUI(); renderPreview(); });
+
+        els.gradPresets.addEventListener('click', e => {
+          const chip = e.target.closest('.grad-chip');
+          if (!chip) return;
+          state.gradStart = chip.dataset.start;
+          state.gradEnd = chip.dataset.end;
+          updateColorUI();
+          renderPreview();
+        });
+
+        els.ranksContainer.addEventListener('input', e => {
+          const card = e.target.closest('.rank-card');
+          if (!card) return;
+          const idx = Number(card.dataset.index);
+          const field = e.target.dataset.field;
+          if (field && state.ranks[idx]) {
+            state.ranks[idx][field] = e.target.value;
+            renderPreview();
+          }
+        });
+
+        els.ranksContainer.addEventListener('click', e => {
+          const btn = e.target.closest('button[data-action]');
+          if (!btn) return;
+          const card = btn.closest('.rank-card');
+          const idx = Number(card.dataset.index);
+          const action = btn.dataset.action;
+          if (action === 'up' && idx > 0) {
+            [state.ranks[idx - 1], state.ranks[idx]] = [state.ranks[idx], state.ranks[idx - 1]];
+          } else if (action === 'down' && idx < state.ranks.length - 1) {
+            [state.ranks[idx + 1], state.ranks[idx]] = [state.ranks[idx], state.ranks[idx + 1]];
+          } else if (action === 'remove') {
+            state.ranks.splice(idx, 1);
+          }
+          renderRankEditor();
+          renderPreview();
+        });
+
+        els.addRankBtn.addEventListener('click', () => {
+          state.ranks.push({ name: '', school: '', marks: '' });
+          renderRankEditor();
+          renderPreview();
+        });
+        els.clearRanksBtn.addEventListener('click', () => {
+          state.ranks = [];
+          renderRankEditor();
+          renderPreview();
+        });
+
+        function applyPreset(list) {
+          state.ranks = list.map(x => ({ ...x }));
+          renderRankEditor();
+          renderPreview();
+        }
+        els.preset2Btn.addEventListener('click', () => applyPreset(PRESET_2));
+        els.preset5Btn.addEventListener('click', () => applyPreset(PRESET_5));
+        els.preset10Btn.addEventListener('click', () => applyPreset(PRESET_10));
+
+        els.downloadBtn.addEventListener('click', () => {
+          const size = Number(els.exportSize.value) || 2160;
+          exportPNG(size);
+        });
+
+        els.copyJsonBtn.addEventListener('click', async () => {
+          const json = JSON.stringify(state, null, 2);
+          try {
+            await navigator.clipboard.writeText(json);
+            showToast('Copied data JSON to clipboard');
+          } catch {
+            const ta = document.createElement('textarea');
+            ta.value = json;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            ta.remove();
+            showToast('Copied data JSON to clipboard');
+          }
+        });
+
+        els.bgFile.addEventListener('change', e => {
+          const file = e.target.files && e.target.files[0];
+          if (file) installBgFromFile(file);
+          e.target.value = '';
+        });
+      }
+
+      // ============================================================
+      // INIT
+      // ============================================================
+      // ============================================================
+      // EXTRAS: ties, import, sort, draft, embed, share
+      // ============================================================
+      const QS = new URLSearchParams(location.search);
+      const EMBED = QS.has('embed');
+      // Opened directly = site owner; inside the site, only role=developer may install the background.
+      const IS_DEV = !EMBED || (QS.get('role') || '').toLowerCase() === 'developer';
+      const DRAFT_KEY = 'topRanksStudioDraft_v1';
+
+      function markNum(m) {
+        const v = parseFloat(String(m == null ? '' : m).replace(',', '.'));
+        return isNaN(v) ? null : v;
+      }
+      function computeRanks(list, ties) {
+        const out = [];
+        list.forEach((r, i) => {
+          if (ties && i > 0 && markNum(r.marks) !== null && markNum(r.marks) === markNum(list[i - 1].marks)) out.push(out[i - 1]);
+          else out.push(i + 1);
+        });
+        return out;
+      }
+
+      let saveTimer = null;
+      function scheduleSave() {
+        clearTimeout(saveTimer);
+        saveTimer = setTimeout(() => { try { localStorage.setItem(DRAFT_KEY, JSON.stringify(state)); } catch (e) {} }, 400);
+      }
+      function loadDraft() {
+        try { const s = localStorage.getItem(DRAFT_KEY); if (s) applyData(JSON.parse(s)); } catch (e) {}
+      }
+
+      function applyData(d) {
+        if (!d || typeof d !== 'object') return;
+        ['batch', 'paper', 'location', 'footer'].forEach(k => { if (d[k] != null) state[k] = String(d[k]); });
+        if (/^#[0-9a-f]{6}$/i.test(d.gradStart || '')) state.gradStart = d.gradStart;
+        if (/^#[0-9a-f]{6}$/i.test(d.gradEnd || '')) state.gradEnd = d.gradEnd;
+        if (typeof d.ties === 'boolean') state.ties = d.ties;
+        if (Array.isArray(d.ranks)) {
+          state.ranks = d.ranks.map(r => ({
+            name: String((r && r.name) != null ? r.name : ''),
+            school: String((r && r.school) != null ? r.school : ''),
+            marks: String((r && r.marks) != null ? r.marks : '')
+          }));
+        }
+        syncHeaderInputs(); updateColorUI(); renderRankEditor();
+        const t = $('tiesToggle'); if (t) t.checked = !!state.ties;
+        renderPreview();
+      }
+
+      function parsePaste(text) {
+        let rows = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean).map(l =>
+          (l.includes('\t') ? l.split('\t') : l.split(/\s*[,;|]\s*/)).map(c => c.trim()));
+        if (!rows.length) return [];
+        if (rows.every(r => r.length >= 4 && /^#?\d+$/.test(r[0]))) rows = rows.map(r => r.slice(1));
+        const f = rows[0];
+        if (f && /name|student/i.test(f[0]) && markNum(f[2]) === null) rows.shift();
+        return rows.map(r => ({ name: r[0] || '', school: r[1] || '', marks: r[2] || '' }));
+      }
+
+      function sortByMarks() {
+        state.ranks = state.ranks.map((r, i) => ({ r, i })).sort((a, b) => {
+          const x = markNum(a.r.marks), y = markNum(b.r.marks);
+          if (x === null && y === null) return a.i - b.i;
+          if (x === null) return 1;
+          if (y === null) return -1;
+          return (y - x) || (a.i - b.i);
+        }).map(o => o.r);
+        renderRankEditor(); renderPreview();
+        showToast('Sorted by marks (highest first)');
+      }
+
+      function bindExtras() {
+        const dlg = $('pasteDialog'), ta = $('pasteText');
+        $('pasteBtn').addEventListener('click', () => { ta.value = ''; dlg.showModal ? dlg.showModal() : dlg.setAttribute('open', ''); ta.focus(); });
+        $('pasteCancel').addEventListener('click', () => dlg.close());
+        const doImport = append => {
+          const rows = parsePaste(ta.value);
+          if (!rows.length) { showToast('Nothing to import'); return; }
+          state.ranks = append ? state.ranks.concat(rows) : rows;
+          dlg.close(); renderRankEditor(); renderPreview();
+          showToast(`Imported ${rows.length} ${rows.length === 1 ? 'row' : 'rows'}`);
+        };
+        $('pasteReplace').addEventListener('click', () => doImport(false));
+        $('pasteAppend').addEventListener('click', () => doImport(true));
+        $('sortBtn').addEventListener('click', sortByMarks);
+        $('tiesToggle').addEventListener('change', e => { state.ties = e.target.checked; renderPreview(); });
+
+        $('copyImgBtn').addEventListener('click', async () => {
+          if (!(navigator.clipboard && window.ClipboardItem)) { showToast('Copy not supported here — use Download'); return; }
+          const blob = await makeBlob(1080);
+          if (!blob) return;
+          try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]); showToast('Image copied to clipboard'); }
+          catch (e) { showToast('Could not copy — use Download'); }
+        });
+        const shareBtn = $('shareBtn');
+        if (!navigator.share) shareBtn.style.display = 'none';
+        shareBtn.addEventListener('click', async () => {
+          const size = Math.min(2160, Number(els.exportSize.value) || 2160);
+          const blob = await makeBlob(size);
+          if (!blob) return;
+          const file = new File([blob], fileNameFor(state, size), { type: 'image/png' });
+          try {
+            if (navigator.canShare && navigator.canShare({ files: [file] })) await navigator.share({ files: [file] });
+            else exportPNG(size);
+          } catch (e) { /* cancelled */ }
+        });
+
+        // Parent page can push data in (used by the site loader)
+        window.addEventListener('message', e => {
+          if (e.source !== window.parent) return;
+          const m = e.data;
+          if (m && m.type === 'topranks:load') applyData(m.data);
+        });
+        if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', () => renderPreview());
+      }
+
+      function init() {
+        if (EMBED) document.body.classList.add('embed');
+        if (!IS_DEV) document.body.classList.add('not-dev');
+        loadDraft();
+        syncHeaderInputs();
+        updateColorUI();
+        renderRankEditor();
+        bindEvents();
+        bindExtras();
+        updateBgUI();
+        updateFontBadge();
+        renderPreview();
+
+        initFonts();
+        initBackground();
+        try { if (window.parent !== window) window.parent.postMessage({ type: 'topranks:ready' }, '*'); } catch (e) {}
+      }
+
+      init();
+
+      // Public API for site integration
+      window.TopRanksTemplate = {
+        getState() { return JSON.parse(JSON.stringify(state)); },
+        load(data) { applyData(data); },
+        renderOnCanvas(canvas, data) {
+          const merged = { ...state, ...data };
+          const size = Math.max(canvas.width, canvas.height) || 2160;
+          const ctx = canvas.getContext('2d');
+          ctx.setTransform(size / 1080, 0, 0, size / 1080, 0, 0);
+          drawPost(ctx, merged, size);
+        },
+        toBlob(data, size = 2160) {
+          return canvasToBlob(buildCanvas({ ...state, ...(data || {}) }, size));
+        },
+        exportPNG(data, size = 2160) {
+          const backup = JSON.parse(JSON.stringify(state));
+          Object.assign(state, data || {});
+          const p = exportPNG(size); // canvas is built synchronously
+          Object.keys(state).forEach(k => delete state[k]);
+          Object.assign(state, backup);
+          return p;
+        }
+      };
+    })();
+  </script>
+</body>
+</html>
