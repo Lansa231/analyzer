@@ -1,0 +1,35 @@
+/* loader.css — liquid-fill circle loader (replaces the old spinner).
+   Works with the existing #loading overlay and busy() — no JS changes needed. */
+
+#loading{flex-direction:column}
+.liq-box{display:flex;flex-direction:column;align-items:center;gap:16px}
+
+.liq{
+  position:relative; width:96px; height:96px; border-radius:50%;
+  border:4px solid rgba(255,255,255,.92);
+  background:rgba(8,47,73,.55);
+  overflow:hidden;
+  box-shadow:0 0 0 7px rgba(255,255,255,.12), 0 14px 36px rgba(0,0,0,.38);
+  isolation:isolate;
+}
+
+/* the water level rises and falls */
+.liq-fill{
+  position:absolute; inset:0;
+  transform:translateY(45%);
+  animation:liqRise 2.8s ease-in-out infinite alternate;
+}
+/* two slowly spinning rounded squares make the moving wave surface */
+.liq-fill i{
+  position:absolute; left:50%; top:0;
+  width:210px; height:210px; margin-left:-105px;
+  border-radius:42%;
+  animation:liqSpin 5s linear infinite;
+}
+.liq-fill i:nth-child(1){background:rgba(103,232,249,.55); animation-duration:7s; animation-direction:reverse}
+.liq-fill i:nth-child(2){background:linear-gradient(180deg,#38bdf8,#0369a1)}
+
+.liq-txt{color:#fff;font-size:.82rem;font-weight:700;letter-spacing:.04em;opacity:.9}
+
+@keyframes liqRise{from{transform:translateY(85%)}to{transform:translateY(8%)}}
+@keyframes liqSpin{to{transform:rotate(360deg)}}
