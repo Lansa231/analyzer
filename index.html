@@ -475,6 +475,7 @@ main#app.landing-wide{overflow-x:clip}
 <meta name="apple-mobile-web-app-title" content="S.K. Wellala" />
   <link rel="stylesheet" href="theme.css">
   <link rel="stylesheet" href="motion.css">
+  <link rel="stylesheet" href="loader.css">
   <style id="mobilePerf">
   body{ min-height:100vh; min-height:100dvh; }              /* stops jump when the mobile address bar hides */
   a,button,.btn,.tabs button,.switch{
@@ -558,7 +559,7 @@ body.yt-locked{overflow:hidden}
 </header>
 <main id="app"></main>
 <footer class="site-foot" id="siteFoot"><a class="foot-contact" href="#/contact"><i data-lucide="phone"></i> Contact us</a><br>Site developer: <b>Tharusha Lansakara</b> · S.K. Wellala Biology Paper Class</footer>
-<div id="loading"><div class="spinner"></div></div>
+<div id="loading"><div class="liq-box"><div class="liq"><div class="liq-fill"><i></i><i></i></div></div><div class="liq-txt">Loading…</div></div></div>
 
 <script src="features.js"></script>
 <script type="module">
@@ -5686,5 +5687,6 @@ if ('serviceWorker' in navigator) {
   <script src="motion.js" defer></script>
   <script src="christmas-theme.js"></script>
   <script src="paper-label.js" defer></script>
+  <script src="photos.js" defer></script>
 </body>
 </html>
