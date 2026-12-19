@@ -345,8 +345,7 @@ main#app.wide{max-width:1280px}
   .sidebar .tabs{flex-direction:row;overflow-x:auto;padding-bottom:4px}
   .sidebar .tabs button{width:auto;white-space:nowrap;border:1.5px solid var(--line);border-radius:999px;padding:8px 16px}
   .side-user{display:none}
-}
-
+}`;
     document.head.appendChild(st);
 
     /* show the sidebar scrollbar only while it is being scrolled */
