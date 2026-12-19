@@ -71,3 +71,6 @@
 @keyframes liqCount { 0% { --n: 0; }  88%, 100% { --n: 100; } }
 @keyframes liqRise  { 0% { transform: translateY(110%); } 88%, 100% { transform: translateY(-12%); } }
 @keyframes liqSpin  { to { transform: rotate(360deg); } }
+
+/* safety net: hides the old DNA loader that features.js used to add */
+#loading .ld-box{display:none!important}
