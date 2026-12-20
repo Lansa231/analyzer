@@ -41,6 +41,36 @@
     return CFG.roles.some(function (x) { return x.toLowerCase() === r; });
   }
 
+  /* ------------------------------------------------------------ super admin */
+  // Only the original developer (admins/<uid>.owner === true) gets the Ranking list layout,
+  // the paper loader and background install. Other developers get the examiner version.
+  var superCache = { uid: null, val: false };
+  function curUid() {
+    var CA = window.CA;
+    return (CA && CA.user && CA.user.uid) || null;
+  }
+  function isSuper(ctx) {
+    if (detectRole() !== 'developer') return false;
+    var uid = curUid();
+    if (!uid) return false;
+    if (ctx && ctx.admins && ctx.admins[uid]) {
+      superCache = { uid: uid, val: ctx.admins[uid].owner === true };
+    }
+    return superCache.uid === uid && superCache.val;
+  }
+  var superLoading = null;
+  function loadSuper() {
+    var CA = window.CA, uid = curUid();
+    if (!CA || !CA.fs || !uid || detectRole() !== 'developer') return;
+    if (superCache.uid === uid || superLoading === uid) return;
+    superLoading = uid;
+    try {
+      CA.fs.getDoc(CA.fs.doc(CA.db, 'admins', uid)).then(function (d) {
+        superCache = { uid: uid, val: !!(d.exists() && d.data().owner === true) };
+      }).catch(function () {});
+    } catch (e) {}
+  }
+
   /* ----------------------------------------------------------------- modal */
   var modal = null, pendingData = null, onMsg = null, onKey = null;
 
@@ -90,8 +120,9 @@
     modal.appendChild(frame);
     document.body.appendChild(modal);
     document.documentElement.style.overflow = 'hidden';
+    var studioRole = isSuper() ? 'superadmin' : detectRole();
     frame.src = CFG.studioUrl + (CFG.studioUrl.indexOf('?') > -1 ? '&' : '?') +
-      'embed=1&role=' + encodeURIComponent(detectRole());
+      'embed=1&role=' + encodeURIComponent(studioRole);
   }
 
   /* ----------------------------------------------------------- tab content */
@@ -103,6 +134,7 @@
   function refreshIcons() { try { if (window.lucide && window.lucide.createIcons) window.lucide.createIcons(); } catch (e) {} }
 
   var GROUPS = [
+    ['online', 'Online students only'],
     ['all', 'All centers (except Online)'],
     ['kurunegala', 'Kurunegala only'],
     ['kandy', 'Kandy only'],
@@ -111,7 +143,7 @@
   ];
 
   // Build the ranks list from a paper (developer only: uses the dashboard data)
-  function buildFromPaper(ctx, paperId, group, n) {
+  function buildFromPaper(ctx, paperId, group, n, showAs) {
     var p = (ctx.papers || []).find(function (x) { return x.id === paperId; });
     if (!p) return null;
     var online = function (c) { return /online/i.test(String(c || '')); };
@@ -124,6 +156,7 @@
     rows = rows.filter(function (r) {
       var c = r.center;
       if (group === 'every') return true;
+      if (group === 'online') return online(c);
       if (online(c)) return false;
       if (group === 'kurunegala') return /kurunegala/i.test(c);
       if (group === 'kandy') return /kandy/i.test(c);
@@ -133,9 +166,17 @@
     rows.sort(function (a, b) { return b.m - a.m; });
 
     var data = {
+      layout: 'list',
       ties: true,
+      paperLabel: 'FULL PAPER',
+      gradStart: '#00c21a',
+      gradEnd: '#66ff00',
       ranks: rows.slice(0, n).map(function (r) {
-        return { name: String(r.name).toUpperCase(), school: String(r.school || '').toUpperCase(), marks: String(Math.round(r.m * 100) / 100) };
+        var shown = showAs === 'marks'
+          ? String(Math.round(r.m * 100) / 100)
+          : Math.round(r.m / (p.max || 100) * 100) + '%';
+        // score keeps the exact mark so equal marks share a rank even when the shown % is rounded
+        return { name: String(r.name).toUpperCase(), school: String(r.school || '').toUpperCase(), marks: shown, score: r.m };
       })
     };
     var CA = window.CA || {};
@@ -143,14 +184,16 @@
     if (/^\d{4}$/.test(b)) data.batch = b;
     var num = /(\d+)/.exec(p.title || '');
     if (num) data.paper = String(num[1]).padStart(2, '0');
-    if (group === 'kurunegala') data.location = 'KURUNEGALA';
-    if (group === 'kandy') data.location = 'KANDY';
+    data.location = {
+      online: 'ONLINE', all: 'ALL CENTERS', kurunegala: 'KURUNEGALA',
+      kandy: 'KANDY', other: 'OTHER CENTERS', every: 'ALL STUDENTS'
+    }[group] || 'ALL CENTERS';
     return data;
   }
 
   function renderPanel(el, ctx) {
     if (!el) return;
-    var dev = detectRole() === 'developer' && ctx && ctx.papers;
+    var dev = isSuper(ctx) && ctx && ctx.papers;
     var html = '<div class="card" id="trPanel"><h2><i data-lucide="image"></i> Top Ranks Studio</h2>' +
       '<p class="sub" style="margin:0 0 12px">Create the "Top Ranks" post image: pick the ranks, choose a colour theme and download a high-quality PNG.' +
       (dev ? '' : ' Tip: use <b>Paste from Excel</b> inside the studio to add many students at once.') + '</p>';
@@ -167,13 +210,14 @@
           '<div><label style="margin-top:0">Students</label><select id="trG">' +
             GROUPS.map(function (g) { return '<option value="' + g[0] + '">' + esc(g[1]) + '</option>'; }).join('') +
           '</select></div>' +
-          '<div style="max-width:110px"><label style="margin-top:0">Top how many</label><input id="trN" type="number" min="1" max="30" value="10"></div>' +
+          '<div style="max-width:110px"><label style="margin-top:0">Top how many</label><input id="trN" type="number" min="1" max="20" value="10"></div>' +
+          '<div><label style="margin-top:0">Show as</label><select id="trS"><option value="pct">Percentage (77%)</option><option value="marks">Marks</option></select></div>' +
         '</div>' +
         '<div class="btn-row">' +
           '<button type="button" class="btn btn-primary" id="trLoad" style="width:auto;margin:0"><i data-lucide="wand-sparkles"></i> Load ranks from this paper &amp; open studio</button>' +
           '<button type="button" class="btn btn-ghost" id="trOpen" style="width:auto;margin:0">Open empty studio</button>' +
         '</div>' +
-        '<p class="hint">Fills names, schools and marks from the saved marks (equal marks share a rank). You can still edit everything inside the studio.</p>'
+        '<p class="hint">Fills the banner, names, schools and percentages from the saved marks (equal marks share a rank) in the Ranking list style. You can still edit everything inside the studio, including the paper label ("FULL PAPER") and colours.</p>'
         : '<p class="sub">No papers in this batch yet.</p><div class="btn-row"><button type="button" class="btn btn-primary" id="trOpen" style="width:auto;margin:0">Open Top Ranks Studio</button></div>';
     } else {
       html += '<div class="btn-row" style="margin-top:0"><button type="button" class="btn btn-primary" id="trOpen" style="width:auto;margin:0"><i data-lucide="external-link"></i> Open Top Ranks Studio</button></div>';
@@ -185,8 +229,8 @@
     if (o) o.onclick = function () { open(); };
     var l = el.querySelector('#trLoad');
     if (l) l.onclick = function () {
-      var n = Math.max(1, Math.min(30, parseInt(el.querySelector('#trN').value, 10) || 10));
-      var data = buildFromPaper(ctx, el.querySelector('#trP').value, el.querySelector('#trG').value, n);
+      var n = Math.max(1, Math.min(20, parseInt(el.querySelector('#trN').value, 10) || 10));
+      var data = buildFromPaper(ctx, el.querySelector('#trP').value, el.querySelector('#trG').value, n, el.querySelector('#trS').value);
       if (!data || !data.ranks.length) { alert('No marks found for that selection yet.'); return; }
       open(data);
     };
@@ -211,8 +255,8 @@
       CA.tabs.splice(i, 1);
     }
   }
-  document.addEventListener('ca:view', syncDevTab);
-  document.addEventListener('ca:teacher-view', syncDevTab);
+  document.addEventListener('ca:view', function () { syncDevTab(); loadSuper(); });
+  document.addEventListener('ca:teacher-view', function () { syncDevTab(); loadSuper(); });
 
   /* ---------------------------------------------------- EXAMINER dashboard */
   // The examiner sidebar is fixed in index.html, so we add one button to it after each render.
