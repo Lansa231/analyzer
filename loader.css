@@ -1,7 +1,9 @@
 /* loader.css — liquid-fill circle loader with a 0 → 100% counter on a black background.
-   Works with the existing #loading overlay and busy() — no JS changes needed.
+   Works with the existing #loading overlay and busy().
    Markup (in index.html) stays:
-   <div id="loading"><div class="liq-box"><div class="liq"><div class="liq-fill"><i></i><i></i></div></div><div class="liq-txt">Loading…</div></div></div> */
+   <div id="loading"><div class="liq-box"><div class="liq"><div class="liq-fill"><i></i><i></i></div></div><div class="liq-txt">Loading…</div></div></div>
+   loader-min.js (new file) keeps it on screen for at least 2.5 s on page loads
+   and swaps the small "Loading…" texts inside pages for a mini version of this loader. */
 
 /* lets the browser animate the number */
 @property --n { syntax: '<integer>'; inherits: false; initial-value: 0; }
@@ -11,16 +13,21 @@
    --liq-back the lighter back wave    --liq-ring the circle outline
    --liq-glow the soft glow around it
    Presets (copy the 5 lines over the ones below):
-   Ocean blue : #38bdf8  #0369a1  rgba(103,232,249,.5)  #e0f2fe  rgba(56,189,248,.45)
-   Gold       : #fcd34d  #b45309  rgba(253,230,138,.5)  #fef3c7  rgba(251,191,36,.40)
-   Rose       : #fb7185  #be123c  rgba(253,164,175,.5)  #ffe4e6  rgba(251,113,133,.42)
-   Purple     : #c084fc  #6d28d9  rgba(216,180,254,.5)  #f3e8ff  rgba(192,132,252,.42) */
+   Highlight green : #8dff2b  #19d400  rgba(163,255,90,.55)  #d8ffc0  rgba(102,255,0,.5)   (current)
+   Emerald         : #34d399  #047857  rgba(110,231,183,.5)  #d1fae5  rgba(52,211,153,.45)
+   Ocean blue      : #38bdf8  #0369a1  rgba(103,232,249,.5)  #e0f2fe  rgba(56,189,248,.45)
+   Gold            : #fcd34d  #b45309  rgba(253,230,138,.5)  #fef3c7  rgba(251,191,36,.40)
+   Rose            : #fb7185  #be123c  rgba(253,164,175,.5)  #ffe4e6  rgba(251,113,133,.42)
+   Purple          : #c084fc  #6d28d9  rgba(216,180,254,.5)  #f3e8ff  rgba(192,132,252,.42) */
 #loading {
-  --liq-a: #34d399;
-  --liq-b: #047857;
-  --liq-back: rgba(110, 231, 183, .5);
-  --liq-ring: #d1fae5;
-  --liq-glow: rgba(52, 211, 153, .45);
+  --liq-a: #8dff2b;
+  --liq-b: #19d400;
+  --liq-back: rgba(163, 255, 90, .55);
+  --liq-ring: #d8ffc0;
+  --liq-glow: rgba(102, 255, 0, .5);
+
+  /* how long one fill takes (keep this a little under the 2.5 s minimum in loader-min.js) */
+  --liq-time: 2.3s;
 
   background: rgba(3, 7, 13, .97) !important;           /* near-black with a faint blue tint; use #000 for pure black */
   backdrop-filter: none !important;
@@ -38,7 +45,8 @@
   box-shadow: 0 0 0 7px rgba(255, 255, 255, .06), 0 0 44px var(--liq-glow);
   --n: 100;                                              /* final state for reduced-motion users */
   counter-reset: n var(--n);
-  animation: liqCount 2.4s cubic-bezier(.45, .05, .35, 1) infinite;
+  /* fills once from 0 → 100% and then stays full while it keeps waiting */
+  animation: liqCount var(--liq-time) cubic-bezier(.45, .05, .35, 1) 1 forwards;
 }
 
 /* the number in the middle */
@@ -47,14 +55,15 @@
   position: absolute; inset: 0; z-index: 3;
   display: grid; place-items: center;
   color: #fff; font-size: 1.55rem; font-weight: 800; font-variant-numeric: tabular-nums;
-  text-shadow: 0 1px 8px rgba(0, 0, 0, .55);
+  /* dark outline so the number stays readable on the bright green */
+  text-shadow: 0 0 6px rgba(0, 0, 0, .9), 0 1px 3px rgba(0, 0, 0, .9), 0 0 14px rgba(0, 0, 0, .55);
 }
 
 /* the water level rises in step with the number */
 .liq-fill {
   position: absolute; inset: 0;
   transform: translateY(-12%);
-  animation: liqRise 2.4s cubic-bezier(.45, .05, .35, 1) infinite;
+  animation: liqRise var(--liq-time) cubic-bezier(.45, .05, .35, 1) 1 forwards;
 }
 /* two slowly spinning rounded squares make the moving wave surface */
 .liq-fill i {
@@ -68,9 +77,28 @@
 
 .liq-txt { color: #fff; font-size: .82rem; font-weight: 700; letter-spacing: .05em; opacity: .85; }
 
-@keyframes liqCount { 0% { --n: 0; }  88%, 100% { --n: 100; } }
-@keyframes liqRise  { 0% { transform: translateY(110%); } 88%, 100% { transform: translateY(-12%); } }
+@keyframes liqCount { 0% { --n: 0; }  90%, 100% { --n: 100; } }
+@keyframes liqRise  { 0% { transform: translateY(110%); } 90%, 100% { transform: translateY(-12%); } }
 @keyframes liqSpin  { to { transform: rotate(360deg); } }
+
+/* ===== small version, used for the "Loading…" texts inside pages (added by loader-min.js) ===== */
+.liq-inline { display: flex; align-items: center; gap: 12px; padding: 6px 0; color: var(--muted, #5a7189); font-size: .9rem; font-weight: 600; }
+.liq.mini {
+  --liq-a: #8dff2b; --liq-b: #19d400; --liq-back: rgba(163, 255, 90, .55); --liq-ring: #19d400; --liq-glow: rgba(102, 255, 0, .35);
+  width: 46px; height: 46px; flex: none; border-width: 2px; animation: none;
+  background: rgba(0, 0, 0, .55);
+  box-shadow: 0 0 18px var(--liq-glow);
+}
+.liq.mini::after { content: none; }
+.liq.mini .liq-fill { animation: liqRiseLoop 2.2s ease-in-out infinite alternate; }
+.liq.mini .liq-fill i { width: 100px; height: 100px; margin-left: -50px; }
+@keyframes liqRiseLoop { from { transform: translateY(88%); } to { transform: translateY(-6%); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .liq, .liq-fill, .liq.mini .liq-fill { animation: none; }
+  .liq-fill { transform: translateY(-12%); }
+  .liq.mini .liq-fill { transform: translateY(30%); }
+}
 
 /* safety net: hides the old DNA loader that features.js used to add */
 #loading .ld-box{display:none!important}
