@@ -724,8 +724,8 @@
         const s = fontLoaded['Mazzard'];
         const dot = '<span class="dot"></span>';
         const bn = fontLoaded['Bebas Neue'];
-        const all = g && h && s && (!IS_SUPER || bn);
-        els.fontBadge.innerHTML = dot + `Fonts: GC ${g ? '✓' : '✗'} · H-Bold ${h ? '✓' : '✗'} · SemiBold ${s ? '✓' : '✗'} ${IS_SUPER ? ` · Bebas ${bn ? '✓' : '✗'}` : ''}`;
+        const all = g && h && s && bn;
+        els.fontBadge.innerHTML = dot + `Fonts: GC ${g ? '✓' : '✗'} · H-Bold ${h ? '✓' : '✗'} · SemiBold ${s ? '✓' : '✗'} · Bebas ${bn ? '✓' : '✗'}`;
         els.fontBadge.className = 'status-pill ' + (all ? 'ok' : 'warn');
       }
 
@@ -1385,7 +1385,7 @@
           ctx.textBaseline = 'alphabetic';
           const up = v => String(v || '').toUpperCase().trim();
           const W_ = { rank: 62, name: 365, school: 450, marks: 105 };
-          const FNT = { rank: fnt(cfg, 'rank', '800', FONTS.display), name: fnt(cfg, 'name', NF[0], NF[1]), school: fnt(cfg, 'school', NF[0], NF[1]), marks: fnt(cfg, 'marks', NF[0], NF[1]) };
+          const FNT = { rank: fnt(cfg, 'rank', '800', FONTS.display), name: fnt(cfg, 'name', '400', FONTS.bebas), school: fnt(cfg, 'school', '400', FONTS.bebas), marks: fnt(cfg, 'marks', '400', FONTS.bebas) };
           // one font size per column (the smallest that fits every row), so rows look uniform;
           // a single very long entry may shrink further on its own
           const colSize = (key, field) => {
@@ -1788,7 +1788,8 @@
       // Opened directly = site owner. Inside the site only the super admin gets the Ranking list layout and background install; everyone else sees the original (examiner) version.
       const IS_SUPER = !EMBED || (QS.get('role') || '').toLowerCase() === 'superadmin';
 
-      // Names / schools / marks font: Bebas Neue for the super admin, GC EPIC PRO for everyone else
+      // Cards layout: names / schools / marks use Bebas Neue for the super admin, GC EPIC PRO for everyone else.
+      // (The ranking list layout always uses Bebas Neue for them, for every role.)
       const NF = IS_SUPER ? ['400', FONTS.bebas] : ['800', FONTS.display];
       // Layout: super admin chooses; everyone else gets cards for 1–4 ranks and the list from 5 ranks
       function effLayout(cfg) {
@@ -2045,7 +2046,7 @@
           document.body.classList.add('not-dev');
           state.paperLabel = 'PAPER';
         }
-        const lf = $('legendNameFont'); if (lf) lf.textContent = IS_SUPER ? 'Bebas Neue' : 'GC EPIC PRO';
+        const lf = $('legendNameFont'); if (lf) lf.textContent = IS_SUPER ? 'Bebas Neue' : 'Bebas Neue (list) · GC EPIC PRO (cards)';
         const ph = $('previewHint');
         if (ph && !IS_SUPER) ph.textContent = 'Layout switches automatically: cards for 1–4 ranks, ranking list from 5 ranks.';
         loadDraft();
