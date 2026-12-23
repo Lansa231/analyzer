@@ -732,7 +732,7 @@ function bindTheme(){ const b=$("#themeBtn"); if(b) b.onclick=()=>{ setTheme(doc
 /* ============================== STATE ============================== */
 let auth=null, db=null, user=null, role=null, profile=null;
 let signingUp=false, authLoad=null;
-let state = {batch:'2027 A/L',center:'All',rankPaper:null, tab:'marks', selPaper:null, stuSubject:'All', settings:null, marqueePaperId:null, etab:'profile', attPaper:null, attDay:null, attLogPaper:null };
+let state = {batch:'2027 A/L',center:'All',rankPaper:null, tab:'', selPaper:null, stuSubject:'All', settings:null, marqueePaperId:null, etab:'profile', attPaper:null, attDay:null, attLogPaper:null };
 let unsubStu = null;
 
 /* ============================== ROUTER ============================== */
@@ -1854,113 +1854,118 @@ async function stuDash(){
 
   renderTab();
 }
-  /* ============================================================
-   Universal barcode scanner (camera → text)
-   - Uses BarcodeDetector when available (Android/Edge/Samsung)
-   - Falls back to html5-qrcode (loaded from CDN) on iOS Safari
-   - Renders a modal with a live camera preview and a cancel button
-   - Resolves with the decoded string, or null if cancelled
-   ============================================================ */
+/* Keep the barcode box ready for a USB / Bluetooth scanner */
+function focusScan(sel){
+  if(matchMedia('(pointer:fine)').matches || state.keyScan) setTimeout(()=>$(sel)?.focus(), 60);
+}
+
 async function openBarcodeScanner(){
-  return new Promise(async (resolve) => {
-    // --- Build modal -------------------------------------------------------
+  if(!window.isSecureContext || !navigator.mediaDevices?.getUserMedia){
+    alert('The camera only works on an https:// address in a normal browser (Chrome or Safari).');
+    return null;
+  }
+  return new Promise(resolve => {
+    const hostId = 'scanHost' + Date.now();
     const modal = document.createElement('div');
-    modal.id = 'scanModal';
     modal.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.75);display:flex;align-items:center;justify-content:center;padding:16px';
     modal.innerHTML = `
-      <div style="background:#000;border-radius:16px;overflow:hidden;max-width:520px;width:100%;position:relative">
-        <div id="scanVideoHost" style="position:relative;background:#000;aspect-ratio:1;width:100%">
-          <video id="scanVideo" playsinline muted autoplay style="width:100%;height:100%;object-fit:cover"></video>
-          <div style="position:absolute;inset:16% 12%;border:2px solid #4ade80;border-radius:12px;pointer-events:none;box-shadow:0 0 0 9999px rgba(0,0,0,.35)"></div>
+      <div style="background:#000;border-radius:16px;overflow:hidden;max-width:520px;width:100%">
+        <div id="${hostId}" style="background:#000;width:100%;min-height:260px">
+          <video playsinline muted autoplay style="width:100%;display:block"></video>
         </div>
         <div style="padding:14px 16px;color:#fff;text-align:center">
-          <div style="font-weight:700;font-size:.95rem">Point the camera at the barcode</div>
-          <div class="sub" style="color:#a7f3d0;margin-top:4px;font-size:.78rem">It fills the box automatically.</div>
-          <button class="btn btn-ghost btn-sm" id="scanCancel" style="margin-top:12px">Cancel</button>
+          <div style="font-weight:700;font-size:.95rem">Point the camera at the barcode or QR code</div>
+          <button type="button" class="btn btn-ghost btn-sm" style="margin-top:12px">Cancel</button>
         </div>
       </div>`;
     document.body.appendChild(modal);
 
-    const video    = document.getElementById('scanVideo');
-    const cancelBtn= document.getElementById('scanCancel');
-    let   stream   = null;
-    let   html5    = null;
-    let   stopped  = false;
+    const host = modal.querySelector('#' + hostId);
+    const video = host.querySelector('video');
+    let stream = null, html5 = null, starting = null, done = false;
 
-    const cleanup = () => {
-      if(stopped) return; stopped = true;
-      try { if(html5) html5.stop().then(()=>html5.clear()).catch(()=>{}); } catch(_){}
-      try { if(stream) stream.getTracks().forEach(t=>t.stop()); } catch(_){}
+    const stopStream = () => { stream?.getTracks().forEach(t => t.stop()); stream = null; };
+
+    const finish = async value => {
+      if(done) return;
+      done = true;
+      modal.style.display = 'none';
+      stopStream();
+      resolve(value);
+      if(html5){ try{ await starting; await html5.stop(); html5.clear(); }catch(_){} }
       modal.remove();
     };
 
-    cancelBtn.onclick = () => { cleanup(); resolve(null); };
-    modal.addEventListener('click', e => { if(e.target === modal){ cleanup(); resolve(null); } });
+    const found = text => {
+      const raw = String(text || '').trim().toUpperCase();
+      if(raw) finish(raw);
+    };
 
-    // --- Try native BarcodeDetector first ----------------------------------
-    const hasNative = 'BarcodeDetector' in window;
-    if(hasNative){
+    const fail = e => {
+      if(done) return;
+      const why = String((e && (e.name + ' ' + e.message)) || e);
+      finish(null);
+      alert(/NotAllowed|Permission/i.test(why) ? 'Camera access is blocked. Allow the camera for this site and try again.'
+          : /NotFound/i.test(why) ? 'No camera was found on this device.'
+          : /NotReadable/i.test(why) ? 'The camera is being used by another app. Close it and try again.'
+          : 'Could not start the camera. Please type the barcode.');
+    };
+
+    modal.querySelector('button').onclick = () => finish(null);
+    modal.onclick = e => { if(e.target === modal) finish(null); };
+
+    /* Built-in detector (mostly Android). Returns false if it can't be used. */
+    const tryNative = async () => {
+      if(!('BarcodeDetector' in window)) return false;
       try{
         const supported = await BarcodeDetector.getSupportedFormats();
-        // Prefer the common 1D barcode formats; fall back to anything available.
-        const wanted = ['code_128','code_39','ean_13','ean_8','upc_a','upc_e','itf','codabar','qr_code'].filter(f=>supported.includes(f));
-        const detector = new BarcodeDetector({ formats: wanted.length ? wanted : undefined });
-        stream = await navigator.mediaDevices.getUserMedia({ video:{ facingMode:{ ideal:'environment' } }, audio:false });
-        video.srcObject = stream;
-        await video.play().catch(()=>{});
+        const formats = ['code_128','code_39','ean_13','ean_8','upc_a','upc_e','itf','codabar','qr_code'].filter(f => supported.includes(f));
+        if(!formats.includes('qr_code') || !formats.includes('code_128')) return false;
+        const detector = new BarcodeDetector({ formats });
+        const s = await navigator.mediaDevices.getUserMedia({ audio:false,
+          video:{ facingMode:{ ideal:'environment' }, width:{ ideal:1280 }, height:{ ideal:720 } } });
+        if(done){ s.getTracks().forEach(t => t.stop()); return true; }
+        stream = s;
+        video.srcObject = s;
+        await video.play();
+        let errors = 0;
         const tick = async () => {
-          if(stopped) return;
+          if(done) return;
           try{
             const codes = await detector.detect(video);
-            if(codes && codes.length){
-              const raw = (codes[0].rawValue || '').trim().toUpperCase();
-              if(raw){ cleanup(); resolve(raw); return; }
-            }
-          }catch(_){}
+            errors = 0;
+            if(codes.length) return found(codes[0].rawValue);
+          }catch(_){
+            if(++errors > 15){ stopStream(); return fallback().catch(fail); }
+          }
           setTimeout(tick, 200);
         };
         tick();
-        return;
-    }catch(e){
-        // Permission denied or detector failed → fall through to html5-qrcode fallback
-        cleanup();
-        if(e && (e.name === 'NotAllowedError' || e.name === 'NotFoundError')){
-          alert('Camera access was blocked. Please allow camera access and try again.');
-          resolve(null); return;
-        }
-        // FIX: wipe the old video + guide box so html5-qrcode has an empty host
-        const host = modal.querySelector('#scanVideoHost');
-        if(host) host.innerHTML = '';
-        // re-create the modal for the fallback path
-        document.body.appendChild(modal);
-        stopped = false;
+        return true;
+      }catch(e){
+        stopStream();
+        if(e && e.name === 'NotAllowedError') throw e;
+        return false;
       }
-    }
+    };
 
-    // --- Fallback: html5-qrcode --------------------------------------------
-  if (typeof Html5Qrcode === 'undefined') { try { await LIBS.qr(); } catch(_){} }
-    if(typeof Html5Qrcode === 'undefined'){
-      cleanup();
-      alert('Camera scanning is not available in this browser. Please type the barcode.');
-      resolve(null);
-      return;
-    }
-    try{
-      html5 = new Html5Qrcode('scanVideoHost', { formatsToSupport: undefined, verbose: false });
-      await html5.start(
-        { facingMode: 'environment' },
-        { fps: 10, qrbox: { width: 260, height: 200 } },
-        (decodedText) => {
-          const raw = String(decodedText||'').trim().toUpperCase();
-          if(raw){ cleanup(); resolve(raw); }
-        },
+    /* html5-qrcode library (iPhone, desktop, and anything else) */
+    const fallback = async () => {
+      host.innerHTML = '';
+      try{ await LIBS.qr(); }
+      catch(_){ await loadScript('https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js'); }
+      if(done) return;
+      html5 = new Html5Qrcode(hostId, false);
+      starting = html5.start(
+        { facingMode:'environment' },
+        { fps:10, qrbox:(w, h) => ({ width:Math.max(50, Math.floor(w * .85)), height:Math.max(50, Math.floor(h * .6)) }) },
+        found,
         () => {}
       );
-    }catch(e){
-      cleanup();
-      alert('Could not start the camera: ' + (e && e.message ? e.message : 'unknown error'));
-      resolve(null);
-    }
+      await starting;
+    };
+
+    tryNative().then(ok => ok ? null : fallback()).catch(fail);
   });
 }
 /* ============================== EXAMINER: AUTH ============================== */
@@ -2088,6 +2093,7 @@ async function examinerDash(){
     return;
   }
   const batch = state.batch || BATCHES[0];
+    state.etab ||= 'students';
   const [papSnap, stuSnap, attSnap] = await Promise.all([
     getDocs(collection(db,'papers')).catch(()=>null),
     getDocs(query(collection(db,'students'), where('center','==', profile.center||''))).catch(()=>null),
@@ -2292,7 +2298,7 @@ function examinerStudents({papers, students, studentsAll, att, batch}){
     $("#eaB").value = code;
     await addAtt();
   };
-  $("#eaB").addEventListener('keydown', e => { if(e.key==='Enter'){ e.preventDefault(); addAtt(); } });
+  $("#eaB").addEventListener('keydown', e => { if(e.key==='Enter'){ e.preventDefault(); state.keyScan = true; addAtt(); } });   focusScan('#eaB');
 
   document.querySelectorAll('[data-rm-day]').forEach(b => b.onclick = async () => {
     if(!confirm('Remove this student from ' + selDay + '?')) return;
@@ -3302,7 +3308,9 @@ async function teacherDash(){
   const lsd=lstSnap?.exists()?lstSnap.data():{};
   state.lists={centers:lsd.centers||[],payMethods:lsd.payMethods||[]};
   const teachers=tchSnap?tchSnap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>String(a.fullName).localeCompare(String(b.fullName))):[];   const examiners=exmSnap?exmSnap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>String(a.fullName).localeCompare(String(b.fullName))):[];
-  state.settings = setSnap?.exists()? setSnap.data() : {teacherSignupOpen:true};   state.marqueePaperId = marqSnap?.exists() ? (marqSnap.data().paperId || null) : null;
+  state.settings = setSnap?.exists()? 
+      state.tab ||= adm ? 'attendance' : 'students';
+    setSnap.data() : {teacherSignupOpen:true};   state.marqueePaperId = marqSnap?.exists() ? (marqSnap.data().paperId || null) : null;
 
   app.innerHTML = `
   <div class="card" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
@@ -3442,7 +3450,7 @@ function tabStudents({roster,rosterAll,papers}){
   })();
   const table=a=>a.length?`<div class="tbl-wrap"><table><tr><th>Name</th><th>NIC</th><th>Barcode</th><th>Batch</th><th>Center</th><th>Contact</th><th>School</th><th>Paid via</th><th></th></tr>${a.map(row).join('')}</table></div>`:'<p class="sub">No students found.</p>';
   $("#tabBody").innerHTML=`
-  ${sumCard}<div id="attBox"></div><div class="card"><h2><i data-lucide="search"></i> Find a student</h2>
+  <div id="attBox"></div>${sumCard}<div class="card"><h2><i data-lucide="search"></i> Find a student</h2>
     <input id="q" placeholder="Search by NIC, barcode or name"><div id="qres"></div></div>
   <div class="card"><h2>Add Student to ${esc(state.batch)}</h2>
     <p class="sub" style="margin:0 0 4px">Add a student with their barcode or NIC (either one) and enter marks straight away — they can sign up later with the same NIC and barcode.</p>
@@ -3534,6 +3542,7 @@ function tabStudents({roster,rosterAll,papers}){
         await add();
       };
       $("#atB").addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); add(); } });
+            focusScan('#atB');
       document.querySelectorAll('[data-at-rm]').forEach(b=>b.onclick=async()=>{
         if(!confirm('Remove this student from the attendance list?')) return;
         busy(true);
@@ -3698,7 +3707,7 @@ function tabAttendance({roster, rosterAll, papers, attAll}){
       }).join('')}
     </table></div>` : ''}
   </div>`;
-
+  host.prepend(host.lastElementChild);   // marking card first
   // Paper switch — re-render this tab in place
   $("#dvAtP").onchange = e => {
     state.attPaper = e.target.value;
@@ -3757,6 +3766,7 @@ function tabAttendance({roster, rosterAll, papers, attAll}){
     $("#dvAtB").value = code;
     await add();
   };
+    focusScan('#dvAtB');
   $("#dvAtB").addEventListener('keydown', e => {
     if(e.key === 'Enter'){ e.preventDefault(); add(); }
   });
