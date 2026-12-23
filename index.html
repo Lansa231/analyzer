@@ -3308,9 +3308,9 @@ async function teacherDash(){
   const lsd=lstSnap?.exists()?lstSnap.data():{};
   state.lists={centers:lsd.centers||[],payMethods:lsd.payMethods||[]};
   const teachers=tchSnap?tchSnap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>String(a.fullName).localeCompare(String(b.fullName))):[];   const examiners=exmSnap?exmSnap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>String(a.fullName).localeCompare(String(b.fullName))):[];
-  state.settings = setSnap?.exists()? 
-      state.tab ||= adm ? 'attendance' : 'students';
-    setSnap.data() : {teacherSignupOpen:true};   state.marqueePaperId = marqSnap?.exists() ? (marqSnap.data().paperId || null) : null;
+  state.settings = setSnap?.exists() ? setSnap.data() : {teacherSignupOpen:true};
+  state.tab ||= adm ? 'attendance' : 'students';
+  state.marqueePaperId = marqSnap?.exists() ? (marqSnap.data().paperId || null) : null;
 
   app.innerHTML = `
   <div class="card" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
