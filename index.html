@@ -3309,7 +3309,7 @@ async function teacherDash(){
   state.lists={centers:lsd.centers||[],payMethods:lsd.payMethods||[]};
   const teachers=tchSnap?tchSnap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>String(a.fullName).localeCompare(String(b.fullName))):[];   const examiners=exmSnap?exmSnap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>String(a.fullName).localeCompare(String(b.fullName))):[];
   state.settings = setSnap?.exists()? 
-      state.tab ||= adm ? 'attendance' : 'students'
+      state.tab ||= adm ? 'attendance' : 'students';
     setSnap.data() : {teacherSignupOpen:true};   state.marqueePaperId = marqSnap?.exists() ? (marqSnap.data().paperId || null) : null;
 
   app.innerHTML = `
