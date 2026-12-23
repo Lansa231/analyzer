@@ -3682,7 +3682,8 @@ function tabAttendance({roster, rosterAll, papers, attAll}){
       <button class="btn btn-primary" id="dvAtAdd" style="width:auto;margin:0">+ Mark present</button>
     </div>
     <div style="margin-top:8px"><button type="button" id="dvAtPdf" class="btn btn-ghost btn-sm" style="width:auto"><i data-lucide="file-text"></i> Download attendance PDF</button></div>
-    <div id="dvAtMsg"></div>
+      <div id="dvAtMsg"></div>
+    <div id="dvAtWidget"></div>
     <div class="row" style="margin-top:10px">
       <div style="max-width:280px"><label style="margin-top:0">Show center</label>
         <select id="dvAtView">
@@ -3731,7 +3732,7 @@ function tabAttendance({roster, rosterAll, papers, attAll}){
     );
     if(!s){ m.innerHTML = `<div class="err">No student found with "${esc(v)}".</div>`; return $("#dvAtB").select(); }
     if(s.batch !== state.batch){ m.innerHTML = `<div class="err">${esc(s.fullName)} is in ${esc(s.batch)}, not ${esc(state.batch)}.</div>`; return; }
-    if(sel.att[s.id]){ m.innerHTML = `<div class="err">${esc(s.fullName)} is already marked present.</div>`; $("#dvAtB").value = ''; return; }
+    if(sel.att[s.id]){ m.innerHTML = `<div class="err">${esc(s.fullName)} is already marked present.</div>`; $("#dvAtB").value = ''; attendanceWidget($("#dvAtWidget"), s, false); return; }
 
     const rec = {
       pid: sel.id,
@@ -3750,7 +3751,8 @@ function tabAttendance({roster, rosterAll, papers, attAll}){
       await setDoc(doc(db,'attendance', sel.id + '_' + s.id), rec, { merge: true });
       sel.att[s.id] = rec;
       busy(false);
-      tabAttendance({ roster, rosterAll, papers, attAll });
+         tabAttendance({ roster, rosterAll, papers, attAll });
+      attendanceWidget($("#dvAtWidget"), s, true);
       // Focus the input again for the next scan
       setTimeout(() => { const el = $("#dvAtB"); if(el) el.focus(); }, 60);
     }catch(e){
