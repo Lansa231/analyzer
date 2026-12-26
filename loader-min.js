@@ -16,9 +16,19 @@
  */
 (function () {
   'use strict';
-  var C = Object.assign({ PAGE_MIN: 2500, ACTION_MIN: 0, MAX: 15000 }, window.LOADER_CONFIG || {});
+  var C = Object.assign({ PAGE_MIN: 600, ACTION_MIN: 0, MAX: 15000 }, window.LOADER_CONFIG || {});
   var el = document.getElementById('loading');
   if (!el) return;
+
+  // full-screen content: a skeleton preview of the site, plus a small pill for quick actions
+  var card = '<div class="sk-card"><b class="sk w40"></b><b class="sk w90"></b><b class="sk w70"></b></div>';
+  el.innerHTML =
+    '<div class="sk-page" aria-hidden="true">' +
+      '<div class="sk-top"><b class="sk sk-dot"></b><b class="sk w40"></b><b class="sk sk-btn"></b></div>' +
+      '<div class="sk-main"><b class="sk sk-hero"></b><div class="sk-grid">' + card + card + card + card + '</div></div>' +
+    '</div>' +
+    '<div class="sk-pill" role="status"><i></i>Please wait…</div>';
+  function pageStyle(on) { el.classList.toggle('sk-full', on); }
 
   var shown = false;         // what we believe the "show" class currently is
   var start = 0;             // when the current loader session began
@@ -33,6 +43,7 @@
   function release() {
     clearTimeout(holdTimer); clearTimeout(maxTimer);
     isPage = false; pendingPage = false;
+    pageStyle(false);
     setClass(false);
   }
   function armMax() {
@@ -42,6 +53,7 @@
   function begin(page) {
     start = Date.now();
     isPage = !!page;
+    pageStyle(isPage);
     armMax();
   }
 
@@ -69,7 +81,7 @@
 
   // a navigation / view render means this loader session is a "page load"
   function markPage() {
-    if (shown) { isPage = true; return; }
+    if (shown) { isPage = true; pageStyle(true); return; }
     pendingPage = true;
     clearTimeout(pendingTimer);
     pendingTimer = setTimeout(function () { pendingPage = false; }, 800);
