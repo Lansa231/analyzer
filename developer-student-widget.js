@@ -15,7 +15,7 @@
   const ROOT_ID = 'sk-developer-student-widget';
   const STYLE_ID = 'sk-developer-student-widget-styles';
   let roster = [];
-  let collapsed = window.matchMedia && window.matchMedia('(max-width: 1279px)').matches;
+  let collapsed = true;
 
   const escapeHtml = value => String(value == null ? '' : value).replace(/[&<>"']/g, ch => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
@@ -147,16 +147,23 @@
         font-size: .64rem;
         font-weight: 800;
       }
-      #${ROOT_ID}.skfw-collapsed .skfw-body { display: none; }
-      #${ROOT_ID}.skfw-collapsed { width: 230px; }
-      @media (max-width: 1279px) {
-        #${ROOT_ID} { top: auto; right: 12px; bottom: 12px; width: 304px; }
-        #${ROOT_ID} .skfw-results { max-height: 34vh; }
+      #${ROOT_ID} { top: 72px; right: 12px; bottom: auto; }
+      #${ROOT_ID}.skfw-collapsed { display: none; }
+      #${ROOT_ID}-fab {
+        display: grid;
+        place-items: center;
+        width: 40px;
+        height: 40px;
+        flex: none;
+        margin: 0 8px 0 auto;
+        padding: 0;
+        border: 0;
+        border-radius: 50%;
+        background: var(--brand, #0369a1);
+        color: #fff;
+        cursor: pointer;
       }
-      @media (max-width: 420px) {
-        #${ROOT_ID} { right: 8px; bottom: 8px; max-width: calc(100vw - 16px); }
-        #${ROOT_ID}.skfw-collapsed { width: 218px; }
-      }
+      #${ROOT_ID} .skfw-results { max-height: 40vh; }
     `;
     document.head.appendChild(style);
   }
@@ -173,7 +180,7 @@
       <div class="skfw-head">
         <span class="skfw-head-icon" aria-hidden="true">⌕</span>
         <h3>Find a student</h3>
-        <button class="skfw-min" type="button" aria-label="Collapse student finder" title="Collapse / expand">−</button>
+        <button class="skfw-min" type="button" aria-label="Close student finder" title="Close">×</button>
       </div>
       <div class="skfw-body">
         <input class="skfw-search" type="search" autocomplete="off"
@@ -184,17 +191,35 @@
       </div>`;
     document.body.appendChild(root);
 
-    const minButton = root.querySelector('.skfw-min');
-    minButton.addEventListener('click', () => {
-      collapsed = !collapsed;
+    // The search icon sits in the top bar, so it covers nothing on the page.
+    const fab = document.createElement('button');
+    fab.id = ROOT_ID + '-fab';
+    fab.type = 'button';
+    fab.title = 'Find a student';
+    fab.setAttribute('aria-label', 'Find a student');
+    fab.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path></svg>';
+    const header = document.querySelector('header');
+    header.insertBefore(fab, header.querySelector('#hdrActions'));
+
+    const setOpen = open => {
+      collapsed = !open;
       root.classList.toggle('skfw-collapsed', collapsed);
-      minButton.textContent = collapsed ? '+' : '−';
-      minButton.setAttribute('aria-label', collapsed ? 'Expand student finder' : 'Collapse student finder');
+      if (open) {
+        root.style.top = (document.querySelector('header').getBoundingClientRect().bottom + 8) + 'px';
+        root.querySelector('.skfw-search').focus();
+      }
+    };
+    fab.addEventListener('click', event => { event.stopPropagation(); setOpen(collapsed); });
+    root.querySelector('.skfw-min').addEventListener('click', event => { event.stopPropagation(); setOpen(false); });
+    root.querySelector('.skfw-results').addEventListener('click', event => {
+      if (event.target.closest('.skfw-result')) setOpen(false);
+    });
+    document.addEventListener('click', event => {
+      if (root.isConnected && !root.contains(event.target)) setOpen(false);
     });
 
     root.querySelector('.skfw-search').addEventListener('input', renderResults);
     root.classList.toggle('skfw-collapsed', collapsed);
-    minButton.textContent = collapsed ? '+' : '−';
     return root;
   }
 
@@ -238,6 +263,9 @@
   function hide() {
     const root = document.getElementById(ROOT_ID);
     if (root) root.remove();
+    const fab = document.getElementById(ROOT_ID + '-fab');
+    if (fab) fab.remove();
+    collapsed = true;
     document.body.classList.remove('skfw-active');
   }
 
