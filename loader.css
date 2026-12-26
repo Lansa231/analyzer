@@ -1,85 +1,32 @@
-/* loader.css — liquid-fill circle loader with a 0 → 100% counter on a black background.
-   Works with the existing #loading overlay and busy().
-   Markup (in index.html) stays:
-   <div id="loading"><div class="liq-box"><div class="liq"><div class="liq-fill"><i></i><i></i></div></div><div class="liq-txt">Loading…</div></div></div>
-   loader-min.js (new file) keeps it on screen for at least 2.5 s on page loads
-   and swaps the small "Loading…" texts inside pages for a mini version of this loader. */
+/* loader.css — skeleton preview for page loads, small pill for quick actions,
+   and the liquid-fill circle for data loading inside pages. Used with loader-min.js. */
 
-/* lets the browser animate the number */
-@property --n { syntax: '<integer>'; inherits: false; initial-value: 0; }
-
-/* ========== CHANGE THE COLOURS HERE ==========
-   --liq-a    liquid top colour        --liq-b    liquid bottom colour
-   --liq-back the lighter back wave    --liq-ring the circle outline
-   --liq-glow the soft glow around it
-   Presets (copy the 5 lines over the ones below):
-   Highlight green : #8dff2b  #19d400  rgba(163,255,90,.55)  #d8ffc0  rgba(102,255,0,.5)   (current)
-   Emerald         : #34d399  #047857  rgba(110,231,183,.5)  #d1fae5  rgba(52,211,153,.45)
-   Ocean blue      : #38bdf8  #0369a1  rgba(103,232,249,.5)  #e0f2fe  rgba(56,189,248,.45)
-   Gold            : #fcd34d  #b45309  rgba(253,230,138,.5)  #fef3c7  rgba(251,191,36,.40)
-   Rose            : #fb7185  #be123c  rgba(253,164,175,.5)  #ffe4e6  rgba(251,113,133,.42)
-   Purple          : #c084fc  #6d28d9  rgba(216,180,254,.5)  #f3e8ff  rgba(192,132,252,.42) */
-#loading {
-  --liq-a: #8dff2b;
-  --liq-b: #19d400;
-  --liq-back: rgba(163, 255, 90, .55);
-  --liq-ring: #d8ffc0;
-  --liq-glow: rgba(102, 255, 0, .5);
-
-  /* how long one fill takes (keep this a little under the 2.5 s minimum in loader-min.js) */
-  --liq-time: 2.3s;
-
-  background: rgba(3, 7, 13, .97) !important;           /* near-black with a faint blue tint; use #000 for pure black */
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
-  flex-direction: column;
-}
-
-.liq-box { display: flex; flex-direction: column; align-items: center; gap: 18px; }
-
-.liq {
-  position: relative; width: 110px; height: 110px; border-radius: 50%;
-  border: 3px solid var(--liq-ring);
-  background: rgba(255, 255, 255, .04);
-  overflow: hidden; isolation: isolate;
-  box-shadow: 0 0 0 7px rgba(255, 255, 255, .06), 0 0 44px var(--liq-glow);
-  --n: 100;                                              /* final state for reduced-motion users */
-  counter-reset: n var(--n);
-  /* fills once from 0 → 100% and then stays full while it keeps waiting */
-  animation: liqCount var(--liq-time) cubic-bezier(.45, .05, .35, 1) 1 forwards;
-}
-
-/* the number in the middle */
-.liq::after {
-  content: counter(n) "%";
-  position: absolute; inset: 0; z-index: 3;
-  display: grid; place-items: center;
-  color: #fff; font-size: 1.55rem; font-weight: 800; font-variant-numeric: tabular-nums;
-  /* dark outline so the number stays readable on the bright green */
-  text-shadow: 0 0 6px rgba(0, 0, 0, .9), 0 1px 3px rgba(0, 0, 0, .9), 0 0 14px rgba(0, 0, 0, .55);
-}
-
-/* the water level rises in step with the number */
-.liq-fill {
-  position: absolute; inset: 0;
-  transform: translateY(-12%);
-  animation: liqRise var(--liq-time) cubic-bezier(.45, .05, .35, 1) 1 forwards;
-}
-/* two slowly spinning rounded squares make the moving wave surface */
-.liq-fill i {
-  position: absolute; left: 50%; top: 0;
-  width: 230px; height: 230px; margin-left: -115px;
-  border-radius: 42%;
-  animation: liqSpin 5s linear infinite;
-}
+@keyframes liqSpin  { to { transform: rotate(360deg); } }
+.liq { position: relative; border-radius: 50%; border: 2px solid var(--liq-ring); overflow: hidden; isolation: isolate; }
+.liq-fill { position: absolute; inset: 0; }
+.liq-fill i { position: absolute; left: 50%; top: 0; border-radius: 42%; animation: liqSpin 5s linear infinite; }
 .liq-fill i:nth-child(1) { background: var(--liq-back); animation-duration: 7s; animation-direction: reverse; }
 .liq-fill i:nth-child(2) { background: linear-gradient(180deg, var(--liq-a), var(--liq-b)); }
 
-.liq-txt { color: #fff; font-size: .82rem; font-weight: 700; letter-spacing: .05em; opacity: .85; }
-
-@keyframes liqCount { 0% { --n: 0; }  90%, 100% { --n: 100; } }
-@keyframes liqRise  { 0% { transform: translateY(110%); } 90%, 100% { transform: translateY(-12%); } }
-@keyframes liqSpin  { to { transform: rotate(360deg); } }
+/* ===== full-screen loading: skeleton preview for pages ===== */
+#loading { background: rgba(3, 7, 30, .25) !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+#loading.sk-full { background: var(--bg, #f3f6fa) !important; align-items: stretch; justify-content: stretch; }
+.sk-page { display: none; width: 100%; overflow: hidden; }
+#loading.sk-full .sk-page { display: block; }
+#loading.sk-full .sk-pill { display: none; }
+.sk-top { display: flex; align-items: center; gap: 12px; padding: calc(14px + env(safe-area-inset-top, 0px)) 16px 14px; background: var(--card, #fff); }
+.sk-top .w40 { margin-right: auto; }
+.sk-main { max-width: 960px; margin: 0 auto; padding: 16px; }
+.sk-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; margin-top: 14px; }
+.sk-card { display: grid; gap: 12px; padding: 18px; border-radius: 14px; background: var(--card, #fff); }
+.sk { display: block; height: 14px; border-radius: 8px; background: linear-gradient(90deg, rgba(128,140,160,.18) 25%, rgba(128,140,160,.34) 50%, rgba(128,140,160,.18) 75%) 0 0 / 300% 100%; animation: skShine 1.3s linear infinite; }
+.sk.w40 { width: 40%; } .sk.w70 { width: 70%; } .sk.w90 { width: 90%; }
+.sk-dot { width: 36px; height: 36px; border-radius: 50%; flex: none; }
+.sk-btn { width: 64px; height: 30px; flex: none; }
+.sk-hero { height: 140px; border-radius: 14px; }
+.sk-pill { display: flex; align-items: center; gap: 10px; padding: 12px 18px; border-radius: 999px; background: var(--card, #fff); color: var(--ink, #14213d); font-weight: 700; box-shadow: 0 8px 24px rgba(0,0,0,.2); }
+.sk-pill i { width: 16px; height: 16px; border-radius: 50%; border: 3px solid rgba(128,140,160,.35); border-top-color: #0369a1; animation: liqSpin .8s linear infinite; }
+@keyframes skShine { from { background-position: 100% 0; } to { background-position: 0 0; } }
 
 /* ===== small version, used for the "Loading…" texts inside pages (added by loader-min.js) ===== */
 .liq-inline { display: flex; align-items: center; gap: 12px; padding: 6px 0; color: var(--muted, #5a7189); font-size: .9rem; font-weight: 600; }
@@ -95,8 +42,7 @@
 @keyframes liqRiseLoop { from { transform: translateY(88%); } to { transform: translateY(-6%); } }
 
 @media (prefers-reduced-motion: reduce) {
-  .liq, .liq-fill, .liq.mini .liq-fill { animation: none; }
-  .liq-fill { transform: translateY(-12%); }
+  .sk, .sk-pill i, .liq.mini .liq-fill { animation: none; }
   .liq.mini .liq-fill { transform: translateY(30%); }
 }
 
