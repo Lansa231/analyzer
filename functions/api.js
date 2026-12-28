@@ -458,6 +458,10 @@ async function handle(b, uid, env, origin) {
     if (!(await canWrite(c, col, id, ex, patch, final))) deny();
     if (col === 'marks') { if (await c.isAdmin()) final.devAt = Date.now(); }   // triggers the student's center check
     await put(env, col, id, final);
+    // a renamed student: carry the new name to their saved marks, attendance and payments
+    if ((col === 'students' || col === 'pending') && ex && final.fullName && final.fullName !== ex.fullName)
+      await env.DB.prepare("UPDATE docs SET data=json_set(data,'$.name',?1) WHERE col IN ('marks','attendance','payments') AND json_extract(data,'$.nic')=?2")
+        .bind(String(final.fullName), col === 'students' ? skeyOf(final) : id).run();
     return { id };
   }
 
