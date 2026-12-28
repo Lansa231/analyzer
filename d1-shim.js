@@ -82,4 +82,14 @@ export const myRanks = async () => (await call({ op: 'myranks' })).ranks || {};
 /* the student's own marks for every published paper, in ONE request */
 export const myMarks = async () => (await call({ op: 'mymarks' })).marks || {};
 
+/* before login: never cached */
+export const signupCheck = (nic, barcode) => send({ op: 'signupcheck', nic, barcode });
+export const loginEmail = async (ident, password) => {
+  const j = await send({ op: 'loginemail', ident, password });
+  if (j.email) return j.email;
+  const e = new Error(j.fail === 'not-found' ? 'No account found for this NIC or barcode. Please sign up first.'
+    : 'Login by NIC or barcode is not working right now. Please log in with your email.');
+  e.code = j.fail; throw e;
+};
+
 export const deleteAuthUser = uid => call({ op: 'deleteuser', uid });
