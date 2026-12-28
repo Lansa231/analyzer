@@ -1546,7 +1546,8 @@ async function stuDash(){
     ['profile','user','Profile'],
     ['performance','trending-up','Performance'],
     ['markings','book-open','Markings'],
-    ['discussions','video','Discussions']
+    ['discussions','video','Discussions'],
+    ['ask','message-circle','Ask about Papers']
   ];
   if(state.stab !== 'watch' && !TABS.some(t=>t[0]===state.stab)) state.stab='dashboard';   if(state.stab === 'watch' && !state.watchVideo) state.stab='discussions';
   const batch = profile.batch || BATCHES[0];
@@ -1819,7 +1820,15 @@ async function stuDash(){
     $("#watchBack").onclick = () => setTab('discussions');
   };
   /* ---------- tab switching (instant, no page reload) ---------- */
-  const PAGES = { dashboard:pageDashboard, profile:pageProfile, performance:pagePerformance, markings:pageMarkings, discussions:pageDiscussions, watch:pageWatch };
+  const pageAsk = async () => {
+    const pane = $("#stuPane");
+    pane.innerHTML = '<div class="card"><p class="sub">Loading…</p></div>';
+    await ensure().catch(()=>{});
+    if(state.stab !== 'ask') return;
+    if(!window.SKInbox) return window.addEventListener('skinbox-ready', () => state.stab==='ask' && pageAsk(), { once:true });
+    window.SKInbox.student(pane, (papers||[]).filter(p => (p.batch||BATCHES[0]) === batch));
+  };
+  const PAGES = { ask:pageAsk, dashboard:pageDashboard, profile:pageProfile, performance:pagePerformance, markings:pageMarkings, discussions:pageDiscussions, watch:pageWatch };
   const renderTab = () => { try{ const r=PAGES[state.stab](); if(r && r.catch) r.catch(e=>{ $("#stuPane").innerHTML=`<div class="card"><div class="err">${esc(friendly(e))}</div></div>`; }); }catch(e){ $("#stuPane").innerHTML=`<div class="card"><div class="err">${esc(friendly(e))}</div></div>`; } };
   const setTab = id => {
     state.stab = id;
@@ -1830,6 +1839,13 @@ async function stuDash(){
     window.scrollTo(0,0);
   };
   document.querySelectorAll('[data-stab]').forEach(b => b.onclick = () => setTab(b.dataset.stab));
+
+  /* unread replies + "which center are you writing at?" popup */
+  const startInbox = () => {
+    window.SKInbox.refreshBadges();
+    window.SKInbox.checkCenter(center => { setTab('profile'); studentRequestCard($("#editBox"), center); });
+  };
+  if(window.SKInbox) startInbox(); else window.addEventListener('skinbox-ready', startInbox, { once:true });
 
   /* ---------- live refresh when teacher publishes marks ---------- */
   window.drawStu = () => load().then(p => { papers = p; if(state.stab==='performance') pagePerformance(); }).catch(()=>{});
@@ -3369,6 +3385,7 @@ async function teacherDash(){
       ${adm?`
       <div class="side-group">
         <div class="side-label">Admin</div>
+        <button class="side-item ${state.tab==='notices'?'active':''}" data-tab="notices"><i data-lucide="bell"></i> Notifications</button>
         <button class="side-item ${state.tab==='teachers'?'active':''}" data-tab="teachers"><i data-lucide="users"></i> Teachers</button>
         <button class="side-item ${state.tab==='examiners'?'active':''}" data-tab="examiners"><i data-lucide="clipboard-list"></i> Examiners</button>
         <button class="side-item ${state.tab==='approvers'?'active':''}" data-tab="approvers"><i data-lucide="credit-card"></i> Approvers</button>
@@ -3394,13 +3411,18 @@ async function teacherDash(){
   }
   document.querySelectorAll('[data-batch]').forEach(b=>b.onclick=()=>{ state.batch=b.dataset.batch; state.selPaper=null; state.rankPaper=null; $("#tabBody").innerHTML='<div class="card"><p class="sub">Loading…</p></div>'; teacherDash(); });
   if($("#ctrSel")) $("#ctrSel").onchange=e=>{ state.center=e.target.value; teacherDash(); };
-  if(!adm && ['teachers','admin','requests','files','approvers','payments','attendance'].includes(state.tab)) state.tab='students';
-  const tabs={students:tabStudents,attendance:tabAttendance,marks:tabMarks,analytics:tabAnalytics,ranks:tabRanks,allmarks:tabAllMarks,requests:tabRequests,files:tabFiles,teachers:tabTeachers,examiners:tabExaminers,approvers:tabApprovers,payments:tabPaymentsAdmin,admin:tabAdmin,videos:tabVideos};
+  if(!adm && ['notices','teachers','admin','requests','files','approvers','payments','attendance'].includes(state.tab)) state.tab='students';
+  const tabs={ notices: () => {
+    const body = $("#tabBody"); body.innerHTML = '<div></div>';
+    const box = body.firstChild, show = () => box.isConnected && window.SKInbox.developer(box);
+    if(window.SKInbox) show(); else window.addEventListener('skinbox-ready', show, { once:true });
+  },students:tabStudents,attendance:tabAttendance,marks:tabMarks,analytics:tabAnalytics,ranks:tabRanks,allmarks:tabAllMarks,requests:tabRequests,files:tabFiles,teachers:tabTeachers,examiners:tabExaminers,approvers:tabApprovers,payments:tabPaymentsAdmin,admin:tabAdmin,videos:tabVideos};
   const ctx={students:roster,roster,rosterAll,pending,papers,papersAll,teachers,examiners,adm,admins,requests,attAll};
   window._tdCtx = ctx;   
   const xt=window.CA.tabs.find(t=>'x_'+t.id===state.tab);
   if(xt){ try{ xt.render({...ctx,el:$("#tabBody")}); }catch(e){ $("#tabBody").innerHTML=`<div class="card"><div class="err">${esc(e.message)}</div></div>`; } }
   else (tabs[state.tab]||tabStudents)(ctx);
+  window.SKInbox?.refreshBadges();
   try{ document.dispatchEvent(new CustomEvent('ca:teacher-view',{detail:{tab:state.tab,batch:state.batch,adm}})); }catch(e){}
 initSidebar();
   busy(false);
@@ -4103,14 +4125,14 @@ async function studentEditCard(host,s,admin,onDone){
     catch(e){ busy(false); $("#pe_msg").innerHTML=`<div class="err">${esc(friendly(e))}</div>`; }
   };
 }
-async function studentRequestCard(host){
+async function studentRequestCard(host, preCenter=''){
   const L=await getLists();
   const O=(a,v)=>a.map(x=>`<option${x===v?' selected':''}>${esc(x)}</option>`).join('');
   let cur=null; try{ const r=await getDoc(doc(db,'changeRequests',user.uid)); if(r.exists()) cur=r.data(); }catch(e){}
   host.innerHTML=`<div class="card"><h2><i data-lucide="refresh-cw"></i> Request center / batch change</h2>
     <p class="sub">The developer reviews every request. You'll see the result here.</p>
     ${cur?`<p class="sub">Your last request: <b>${esc(cur.status)}</b> — ${esc(cur.toCenter||'—')}, ${esc(cur.toBatch||'')}</p>`:''}
-    <label>New center</label><select id="rq_c"><option value="">Keep current</option>${O(L.centers,'')}</select>
+    <label>New center</label><select id="rq_c"><option value="">Keep current</option>${O(L.centers,preCenter)}</select>
     <label>New batch</label><select id="rq_b">${BATCHES.map(b=>`<option${b===(profile.batch||BATCHES[0])?' selected':''}>${b}</option>`).join('')}</select>
     <label>Reason</label><input id="rq_r" placeholder="Why do you need this change?">
     <div class="row" style="margin-top:12px"><button class="btn btn-primary" id="rq_send" style="width:auto">Send request</button><button class="btn btn-ghost" id="rq_x" style="width:auto">Cancel</button></div><div id="rq_m"></div></div>`;
@@ -5798,5 +5820,6 @@ if ('serviceWorker' in navigator) {
   <script src="photos.js" defer></script>
   <script src="top-ranks-loader.js"></script>
   <script src="developer-student-widget.js"></script>
+  <script type="module" src="inbox.js"></script>
 </body>
 </html>
