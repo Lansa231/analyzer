@@ -4115,13 +4115,16 @@ async function studentEditCard(host,s,admin,onDone){
   const O=(a,v)=>a.map(x=>`<option${x===v?' selected':''}>${esc(x)}</option>`).join('');
   host.innerHTML=`<div class="card"><h2><i data-lucide="pencil"></i> Edit student (not signed up)</h2>
     <p class="sub" style="margin:0 0 4px">This student hasn't created an account yet. Past papers keep the center they were entered with.</p>
+    <label>Full name</label><input id="pe_n" value="${esc(s.fullName||'')}">
     <label>Center</label><select id="pe_c"><option value="">—</option>${O(L.centers,s.center)}</select>
     <label>Batch</label><select id="pe_b">${O(BATCHES,s.batch||BATCHES[0])}</select>
     <div class="row" style="margin-top:12px"><button class="btn btn-primary" id="pe_save" style="width:auto">Save</button><button class="btn btn-ghost" id="pe_cancel" style="width:auto">Cancel</button></div><div id="pe_msg"></div></div>`;
   $("#pe_cancel").onclick=()=>{ host.innerHTML=''; };
   $("#pe_save").onclick=async()=>{
+    const fullName=$("#pe_n").value.trim();
+    if(fullName.length<3) return $("#pe_msg").innerHTML='<div class="err">Enter the full name.</div>';
     busy(true);
-    try{ await updateDoc(doc(db,'pending',key),{center:$("#pe_c").value,batch:$("#pe_b").value}); busy(false); onDone(); }
+    try{ await updateDoc(doc(db,'pending',key),{fullName,center:$("#pe_c").value,batch:$("#pe_b").value}); busy(false); onDone(); }
     catch(e){ busy(false); $("#pe_msg").innerHTML=`<div class="err">${esc(friendly(e))}</div>`; }
   };
 }
