@@ -92,4 +92,7 @@ export const loginEmail = async (ident, password) => {
   e.code = j.fail; throw e;
 };
 
+/* examiner: released marks of one paper for their own center */
+export const examinerMarks = pid => call({ op: 'examinermarks', pid });
+
 export const deleteAuthUser = uid => call({ op: 'deleteuser', uid });
