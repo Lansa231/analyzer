@@ -16,6 +16,7 @@
   const STYLE_ID = 'sk-developer-student-widget-styles';
   let roster = [];
   let collapsed = true;
+  const desktop = window.matchMedia('(min-width: 861px)');
 
   const escapeHtml = value => String(value == null ? '' : value).replace(/[&<>"']/g, ch => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
@@ -164,6 +165,31 @@
         cursor: pointer;
       }
       #${ROOT_ID} .skfw-results { max-height: 40vh; }
+      /* Desktop: the search bar sits inside the header */
+      #${ROOT_ID}.skfw-inline {
+        position: relative; top: auto; right: auto;
+        flex: 0 1 380px; width: auto; min-width: 220px;
+        margin: -2px 8px -2px auto;
+        border: 0; box-shadow: none; background: transparent; overflow: visible;
+      }
+      #${ROOT_ID}.skfw-inline.skfw-collapsed { display: none; }
+      #${ROOT_ID}.skfw-inline .skfw-head { position: absolute; top: 0; right: 0; height: 40px; padding: 0 5px; border: 0; background: transparent; }
+      #${ROOT_ID}.skfw-inline .skfw-head h3, #${ROOT_ID}.skfw-inline .skfw-head-icon { display: none; }
+      #${ROOT_ID}.skfw-inline .skfw-min { border: 0; background: transparent; }
+      #${ROOT_ID}.skfw-inline .skfw-body { padding: 0; }
+      #${ROOT_ID}.skfw-inline .skfw-search { height: 40px; padding: 0 40px 0 16px; border-radius: 999px; }
+      #${ROOT_ID}.skfw-inline .skfw-search::-webkit-search-cancel-button { display: none; }
+      #${ROOT_ID}.skfw-inline .skfw-hint,
+      #${ROOT_ID}.skfw-inline .skfw-results {
+        background: var(--card, #fff);
+      }
+      #${ROOT_ID}.skfw-inline .skfw-results {
+        position: absolute; top: calc(100% + 14px); left: 0; right: 0;
+        margin: 0; padding: 10px; max-height: 60vh;
+        border: 1px solid var(--line, #dae7f2); border-radius: 14px;
+        box-shadow: var(--shadow, 0 8px 28px rgba(3,7,30,.14));
+      }
+      #${ROOT_ID}-fab.skfw-hidden { display: none; }
     `;
     document.head.appendChild(style);
   }
@@ -203,11 +229,17 @@
 
     const setOpen = open => {
       collapsed = !open;
-      root.classList.toggle('skfw-collapsed', collapsed);
+      const inline = desktop.matches;
       if (open) {
-        root.style.top = (document.querySelector('header').getBoundingClientRect().bottom + 8) + 'px';
-        root.querySelector('.skfw-search').focus();
+        // Desktop: inside the header. Mobile: floating panel under the header.
+        if (inline) header.insertBefore(root, fab);
+        else document.body.appendChild(root);
+        root.classList.toggle('skfw-inline', inline);
+        root.style.top = inline ? '' : (header.getBoundingClientRect().bottom + 8) + 'px';
       }
+      root.classList.toggle('skfw-collapsed', collapsed);
+      fab.classList.toggle('skfw-hidden', open && root.classList.contains('skfw-inline'));
+      if (open) root.querySelector('.skfw-search').focus();
     };
     fab.addEventListener('click', event => { event.stopPropagation(); setOpen(collapsed); });
     root.querySelector('.skfw-min').addEventListener('click', event => { event.stopPropagation(); setOpen(false); });
@@ -219,6 +251,8 @@
     });
 
     root.querySelector('.skfw-search').addEventListener('input', renderResults);
+    root.addEventListener('keydown', event => { if (event.key === 'Escape') setOpen(false); });
+    desktop.addEventListener('change', () => { if (root.isConnected) setOpen(false); });
     root.classList.toggle('skfw-collapsed', collapsed);
     return root;
   }
