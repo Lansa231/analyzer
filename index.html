@@ -568,7 +568,7 @@ import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, on
          signOut, sendPasswordResetEmail, updateProfile, deleteUser }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, doc, setDoc, getDoc, getDocs, addDoc, updateDoc, deleteDoc,
-         collection, query, where, onSnapshot, serverTimestamp, myRanks, myMarks, deleteAuthUser }
+         collection, query, where, onSnapshot, serverTimestamp, myRanks, myMarks, deleteAuthUser, signupCheck, loginEmail }
   from "./d1-shim.js";
 
 /* ============================== HELPERS ============================== */
@@ -1193,11 +1193,7 @@ function login(){
       let ident=$("#idf").value.trim(), email=ident;
       if(!ident) throw {message:'Please enter your email, NIC or barcode number.'};
       if(!EMAIL_RE.test(ident)){
-        const id=ident.toUpperCase(); let found=null;
-        if(NIC_RE.test(id)){ const n=await getDoc(doc(db,'nics',id)); if(n.exists()) found=n.data(); }
-        if(!found && BC_RE.test(id)){ const b=await getDoc(doc(db,'barcodes',id)); if(b.exists()) found=b.data(); }
-        if(!found) throw {message:'No account found for this NIC or barcode. Please sign up first.'};
-        email=found.email;
+        email=await loginEmail(ident.toUpperCase(), $("#pw").value);
       }
       await signInWithEmailAndPassword(auth, email, $("#pw").value);
     }catch(e){ busy(false); msg.innerHTML=`<div class="err">${esc(friendly(e))}</div>`; }
@@ -1288,14 +1284,11 @@ if(bad) return;
     busy(true);
     $("#btn").disabled = true;
     try{
-      const nicDoc=await getDoc(doc(db,'nics',nic));
-      if(nicDoc.exists()){ busy(false); $("#btn").disabled=false; $("#msg").innerHTML=`<div class="err">An account with this NIC already exists. Please contact us to delete the previous account, then sign up again.<br><a class="foot-contact" href="#/contact" style="margin-top:10px"><i data-lucide="phone"></i> Contact us</a> &nbsp;<a href="#/login">Log in instead</a></div>`; return; }
-      const bcDoc=await getDoc(doc(db,'barcodes',bc));
-      if(bcDoc.exists()){ busy(false); $("#btn").disabled=false; $("#msg").innerHTML=`<div class="err">An account with this barcode already exists. Please contact us to delete the previous one, then sign up again.<br><a class="foot-contact" href="#/contact" style="margin-top:10px"><i data-lucide="phone"></i> Contact us</a> &nbsp;<a href="#/login">Log in instead</a></div>`; return; }
+      const chk=await signupCheck(nic, bc);
+      if(chk.nicTaken){ busy(false); $("#btn").disabled=false; $("#msg").innerHTML=`<div class="err">An account with this NIC already exists. Please contact us to delete the previous account, then sign up again.<br><a class="foot-contact" href="#/contact" style="margin-top:10px"><i data-lucide="phone"></i> Contact us</a> &nbsp;<a href="#/login">Log in instead</a></div>`; return; }
+      if(chk.bcTaken){ busy(false); $("#btn").disabled=false; $("#msg").innerHTML=`<div class="err">An account with this barcode already exists. Please contact us to delete the previous one, then sign up again.<br><a class="foot-contact" href="#/contact" style="margin-top:10px"><i data-lucide="phone"></i> Contact us</a> &nbsp;<a href="#/login">Log in instead</a></div>`; return; }
 
-      let pk=nic;
-      { const p1=await getDoc(doc(db,'pending',nic));
-        if(!p1.exists()){ const p2=await getDoc(doc(db,'pending','BC'+bc)); if(p2.exists()) pk='BC'+bc; } }
+      const pk=chk.pendingKey||nic;
 
       signingUp=true;
       const cred=await createUserWithEmailAndPassword(auth, em, pw);
