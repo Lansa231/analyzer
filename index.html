@@ -5357,6 +5357,73 @@ function tabMarks({students,papers}){
   });
   drawMarksPane(students,papers);
 }
+/* Developer: searched barcode / NIC belongs to a student not marked present */
+function absentStudentCard(pane, sel, students, papers, centers){
+  const drop = () => pane.querySelector('#absCard')?.remove();
+  pane.onkeydown = e => {
+    if(e.key === 'Enter' && e.target.id === 'mkSearch') pane.querySelector('#absMark')?.focus();
+  };
+  pane.oninput = e => {
+    if(e.target.id !== 'mkSearch') return;
+    drop();
+    const v = e.target.value.trim().toUpperCase();
+    if(!profile.isAdmin || !v) return;
+    const s = (window._tdCtx?.rosterAll || []).find(r => r.barcode === v || r.realNic === v);
+    if(!s || pane.querySelector(`[data-mk="${s.id}"]`)) return;
+
+    const card = document.createElement('div');
+    card.className = 'card'; card.id = 'absCard';
+    card.style.cssText = 'margin:0 0 12px;border:1.5px solid var(--brand)';
+    const who = `<b>${esc(s.fullName)}</b> <span class="sub" style="display:inline">${esc(s.barcode||s.realNic)}${s.center?' · '+esc(s.center):''}</span>`;
+    const bar = e.target.parentNode;
+    if(s.batch !== (sel.batch || state.batch)){
+      card.innerHTML = `${who}<div class="err">This student is in ${esc(s.batch)}, not ${esc(sel.batch || state.batch)}.</div>`;
+      return bar.after(card);
+    }
+    const present = !!sel.att?.[s.id] || sel.scores?.[s.id] != null;
+    const def = sel.centerByNic?.[s.id] || (state.center !== 'All' ? state.center : s.center) || '';
+    const opts = [...new Set([def, ...centers])];
+    card.innerHTML = `${who}
+      <p class="sub" style="margin:6px 0">${present ? 'Already marked present (hidden by the center filter).' : 'Not marked present for this paper. Mark attendance and enter marks?'}</p>
+      <label>Center</label><select id="absCtr">${opts.map(c=>`<option value="${esc(c)}"${c===def?' selected':''}>${esc(c||'—')}</option>`).join('')}</select>
+      <label>Marks / ${sel.max}</label><input id="absMark" type="number" step="0.01" min="0" max="${sel.max}" value="${sel.scores?.[s.id] ?? ''}">
+      <div class="row" style="margin-top:10px"><button class="btn btn-primary" id="absSave" style="width:auto">${present ? 'Save marks' : 'Mark present & save marks'}</button><button class="btn btn-ghost" id="absNo" style="width:auto">Cancel</button></div>
+      <div id="absMsg"></div>`;
+    bar.after(card);
+
+    const q = x => card.querySelector(x);
+    const save = async () => {
+      const raw = q('#absMark').value, mark = Number(raw), center = q('#absCtr').value;
+      if(raw === '' || !(mark >= 0 && mark <= sel.max))
+        return q('#absMsg').innerHTML = `<div class="err">Enter a mark from 0 to ${sel.max}.</div>`;
+      q('#absSave').disabled = true;
+      try{
+        if(!sel.att?.[s.id]){
+          const rec = { pid: sel.id, nic: s.id, barcode: s.barcode || '', name: s.fullName, center,
+            batch: sel.batch || state.batch, by: profile.fullName || '', byNickname: profile.nickname || '',
+            byRole: 'developer', at: Date.now() };
+          await setDoc(doc(db,'attendance', sel.id+'_'+s.id), rec, { merge: true });
+          (sel.att ||= {})[s.id] = rec;
+        }
+        sel.scores ||= {};
+        // redraw with this student in the table, then save through the normal mark handler
+        const list = students.some(x => x.id === s.id) ? students : [...students, s];
+        drawMarksPane(list, papers);
+        const inp = pane.querySelector(`[data-mk="${s.id}"]`);
+        const ctr = pane.querySelector(`[data-center="${s.id}"]`);
+        if(ctr) ctr.value = center;
+        inp.value = mark;
+        await inp.onchange();
+      }catch(err){
+        q('#absSave').disabled = false;
+        q('#absMsg').innerHTML = `<div class="err">${esc(friendly(err))}</div>`;
+      }
+    };
+    q('#absSave').onclick = save;
+    q('#absMark').onkeydown = ev => { if(ev.key === 'Enter'){ ev.preventDefault(); save(); } };
+    q('#absNo').onclick = drop;
+  };
+}
 function drawMarksPane(students, papers){
   const pane = $("#marksPane"); if(!pane) return;
   const sel  = papers.find(p => p.id === state.selPaper);
@@ -5402,10 +5469,11 @@ function drawMarksPane(students, papers){
           <td>${p!=null?`<span class="pill ${gCls(p)}">${grade(p)}</span>`:'—'}</td>
         </tr>`;
       }).join('')}
-    </table></div>` : '<p class="sub">No students are marked present for this paper yet. Add them in the Students tab → Paper attendance.</p>'}
+    </table></div>` : '<p class="sub">No students are marked present for this paper yet. Add them in the Students tab → Paper attendance.</p>'+(profile.isAdmin?'<div class="tbl-wrap" style="order:2"></div>':'')}
   </div></div>`;
 
   paintLastMark();
+  absentStudentCard(pane, sel, students, papers, centers);
 
   /* ── mark input handler ─────────────────────────────────────────────── */
   document.querySelectorAll('[data-mk]').forEach(inp => inp.onchange = async () => {
