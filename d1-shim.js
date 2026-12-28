@@ -95,4 +95,7 @@ export const loginEmail = async (ident, password) => {
 /* examiner: released marks of one paper for their own center */
 export const examinerMarks = pid => call({ op: 'examinermarks', pid });
 
+/* inbox and alerts: always fresh */
+export const request = body => send(body);
+
 export const deleteAuthUser = uid => call({ op: 'deleteuser', uid });
