@@ -57,10 +57,48 @@ function ctxOf(env, uid) {
   return c;
 }
 
+/* ---------- sign-up and login helpers (callable before login, so they never return private records) ---------- */
+const WEB_API_KEY = 'AIzaSyDMg2pV6BZZi0dFCfteM1BSx_0Ac3P43s8';   // public Firebase web key, same as in index.html
+
+async function signupCheck(c, b) {
+  const nic = String(b.nic || '').trim().toUpperCase(), bc = String(b.barcode || '').trim().toUpperCase();
+  const has = async (col, id) => !!id && !!(await c.get(col, id));
+  return {
+    nicTaken: await has('nics', nic),
+    bcTaken: await has('barcodes', bc),
+    pendingKey: (await has('pending', nic)) ? nic : (bc && await has('pending', 'BC' + bc)) ? 'BC' + bc : null
+  };
+}
+
+/* NIC / barcode login: the email is returned only when the password is correct */
+async function loginEmail(c, b, origin) {
+  const id = String(b.ident || '').trim().toUpperCase(), password = String(b.password || '');
+  const rec = id ? (await c.get('nics', id)) || (await c.get('barcodes', id)) : null;
+  if (!rec || !rec.email) return { fail: 'not-found' };
+  if (!password) return { fail: 'auth/invalid-credential' };
+  const r = await fetch('https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=' + (c.env.FIREBASE_API_KEY || WEB_API_KEY), {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Referer: origin + '/' },
+    body: JSON.stringify({ email: rec.email, password, returnSecureToken: false })
+  });
+  if (r.ok) return { email: rec.email };
+  const msg = String((await r.json().catch(() => ({}))).error?.message || '');
+  if (/INVALID_LOGIN_CREDENTIALS|INVALID_PASSWORD|EMAIL_NOT_FOUND/.test(msg)) return { fail: 'auth/invalid-credential' };
+  if (/TOO_MANY_ATTEMPTS/.test(msg)) return { fail: 'auth/too-many-requests' };
+  return { fail: 'unavailable' };
+}
+
 /* ---------- who may read what ---------- */
 async function canRead(c, col, id, d) {
   switch (col) {
-    case 'nics': case 'barcodes': case 'pending': case 'settings': return true;
+    case 'settings': return true;
+    case 'nics': case 'barcodes':
+      if (!c.signedIn) return false;
+      if (d && d.uid === c.uid) return true;
+      return (await c.isTeacher()) || (await c.isApprover());
+    case 'pending':
+      if (!c.signedIn) return false;
+      if (await c.isApprover()) return true;
+      return d ? await c.sameCenter(d.center) : await c.isTeacher();
     case 'payments': return (await c.isTeacher()) || (await c.isExaminer()) || (await c.isApprover());
     case 'admins': case 'teachers': case 'changeRequests': case 'examiners': case 'approvers':
       return c.signedIn && (c.uid === id || await c.isAdmin());
@@ -119,7 +157,14 @@ async function canWrite(c, col, id, ex, patch, final) {
       return (final.verified ?? false) === (ex.verified ?? false) && (final.nickname ?? '') === (ex.nickname ?? '');
     case 'students':
       if (adm) return true;
-      if (isNew) return s && c.uid === id && final.verified === false && /^[A-Za-z0-9]{8}$/.test(String(final.barcode || ''));
+      if (isNew) {
+        if (!(s && c.uid === id && final.verified === false && /^[A-Za-z0-9]{8}$/.test(String(final.barcode || '')))) return false;
+        // a new account may not point at someone else's records
+        const nic = String(final.nic || '').toUpperCase(), bc = String(final.barcode).toUpperCase();
+        if (![nic, 'BC' + bc].includes(skeyOf(final))) return false;
+        for (const [k, v] of [['nics', nic], ['barcodes', bc]]) { const o = v && await c.get(k, v); if (o && o.uid !== c.uid) return false; }
+        return true;
+      }
       if (s && c.uid === id && changed.every(k => ['mobile', 'whatsapp', 'school', 'payMethod'].includes(k))) return true;
       if (!(await c.isTeacher())) return false;
       return (await c.sameCenter(ex.center)) && (final.verified ?? false) === (ex.verified ?? false);
@@ -144,7 +189,13 @@ async function canDelete(c, col, id, ex) {
     case 'examiners': case 'approvers': return adm && c.uid !== id;
     case 'payments': return adm || await c.isApprover();
     case 'nics': case 'barcodes': return await c.isTeacher();
-    case 'pending': return c.signedIn;
+    case 'pending': {
+      if (!c.signedIn) return false;
+      if (!ex || adm) return true;
+      if (await c.isTeacher()) return await c.sameCenter(ex.center);
+      const me = await c.get('students', c.uid);   // sign-up: a student may clear only their own placeholder
+      return !!me && [String(me.nic || ''), 'BC' + (me.barcode || '')].map(x => x.toUpperCase()).includes(id.toUpperCase());
+    }
     case 'marks': return ex ? ((await c.isTeacher()) && await c.sameCenter(ex.center)) : c.signedIn;
     case 'attendance': return ex ? await c.sameCenter(ex.center) : ((await c.isTeacher()) || (await c.isExaminer()));
   }
@@ -173,8 +224,10 @@ async function deleteLogin(env, uid) {
 const clean = d => { const o = {}; for (const [k, v] of Object.entries(d || {})) o[k] = (v && typeof v === 'object' && v.__ts) ? Date.now() : v; return o; };
 
 /* ---------- request handler ---------- */
-async function handle(b, uid, env) {
+async function handle(b, uid, env, origin) {
   const c = ctxOf(env, uid), { op, col } = b; let id = b.id;
+  if (op === 'signupcheck') return signupCheck(c, b);
+  if (op === 'loginemail') return loginEmail(c, b, origin);
   if (op !== 'myranks' && op !== 'mymarks' && op !== 'deleteuser' && !COLS.includes(col)) deny('Unknown collection');
 
   if (op === 'get') {
@@ -326,7 +379,7 @@ const worker = {
     let b; try { b = await req.json(); } catch { return json({ error: 'Bad request' }, 400); }
     let uid = null; const a = req.headers.get('Authorization') || '';
     if (a.startsWith('Bearer ')) { try { uid = await verify(a.slice(7), env.FIREBASE_PROJECT_ID); } catch { return json({ error: 'Please log in again.', code: 'unauthenticated' }, 401); } }
-    try { return json(await handle(b, uid, env)); }
+    try { return json(await handle(b, uid, env, new URL(req.url).origin)); }
     catch (e) {
       if (e instanceof Deny) return json({ error: e.message || 'You do not have permission to do that.', code: 'permission-denied' }, 403);
       if (e instanceof Missing) return json({ error: e.message, code: 'not-found' }, 404);
