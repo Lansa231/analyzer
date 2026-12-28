@@ -87,6 +87,29 @@ async function loginEmail(c, b, origin) {
   return { fail: 'unavailable' };
 }
 
+/* ---------- examiner: released marks of one paper, own center only ---------- */
+async function examinerMarks(c, b) {
+  if (!c.signedIn || !(await c.isExaminer())) deny();
+  const center = (await c.examiner()).center || '', pid = String(b.pid || '');
+  const p = await c.get('papers', pid);
+  if (!center || !p || p.published !== true) deny('Marks for this paper are not released yet.');
+  const find = async (col, field, value) => ((await c.env.DB.prepare(`SELECT id,data FROM docs WHERE col=?1 AND COALESCE(json_extract(data,'$.${field}'),'')=?2`).bind(col, value).all()).results || [])
+    .map(r => ({ id: r.id, ...JSON.parse(r.data) }));
+  const people = {};   // student key -> name, barcode, school, center
+  for (const a of await find('attendance', 'pid', pid)) people[a.nic] = { name: a.name, barcode: a.barcode };
+  for (const s of await find('pending', 'center', center)) people[s.id] = { ...people[s.id], name: s.fullName, barcode: s.barcode, school: s.school, center };
+  for (const s of await find('students', 'center', center)) people[skeyOf(s)] = { name: s.fullName, barcode: s.barcode, school: s.school, center };
+  const marks = new Map(Object.entries(p.scores || {}).map(([nic, mark]) => [nic, { mark }]));
+  for (const m of await find('marks', 'pid', pid)) marks.set(m.nic, m);
+  const rows = [];
+  for (const [nic, m] of marks) {
+    const s = people[nic] || {};
+    if (m.mark == null || (m.center || s.center) !== center) continue;   // where the paper was sat, else the student's center
+    rows.push({ name: s.name || '', barcode: s.barcode || (nic.startsWith('BC') ? nic.slice(2) : ''), school: s.school || '', mark: m.mark });
+  }
+  return { rows: rows.sort((x, y) => y.mark - x.mark), max: p.max };
+}
+
 /* ---------- who may read what ---------- */
 async function canRead(c, col, id, d) {
   switch (col) {
@@ -227,6 +250,7 @@ const clean = d => { const o = {}; for (const [k, v] of Object.entries(d || {}))
 async function handle(b, uid, env, origin) {
   const c = ctxOf(env, uid), { op, col } = b; let id = b.id;
   if (op === 'signupcheck') return signupCheck(c, b);
+  if (op === 'examinermarks') return examinerMarks(c, b);
   if (op === 'loginemail') return loginEmail(c, b, origin);
   if (op !== 'myranks' && op !== 'mymarks' && op !== 'deleteuser' && !COLS.includes(col)) deny('Unknown collection');
 
