@@ -110,6 +110,82 @@ async function examinerMarks(c, b) {
   return { rows: rows.sort((x, y) => y.mark - x.mark), max: p.max };
 }
 
+/* ---------- center alerts, paper questions and developer notifications ----------
+   Stored under 'chatmsg', 'notices' and 'alertseen', which are not in COLS: only these operations can reach them. */
+const INBOX_OPS = ['centeralert', 'centeralert_cancel', 'chat_list', 'chat_send', 'chat_clear', 'inbox', 'notice_done', 'unread'];
+async function inboxOp(c, b) {
+  if (!c.signedIn) deny();
+  const env = c.env, adm = await c.isAdmin();
+  const find = async (col, field, value) => {
+    const sql = 'SELECT id,data FROM docs WHERE col=?1' + (field ? ` AND COALESCE(json_extract(data,'$.${field}'),'')=?2` : '');
+    const q = env.DB.prepare(sql);
+    return ((await (field ? q.bind(col, value) : q.bind(col)).all()).results || []).map(r => ({ id: r.id, ...JSON.parse(r.data) }));
+  };
+  const remove = (col, id) => env.DB.prepare('DELETE FROM docs WHERE col=?1 AND id=?2').bind(col, id).run();
+
+  if (['inbox', 'notice_done', 'chat_clear'].includes(b.op) && !adm) deny();
+  if (b.op === 'notice_done') { await remove('notices', String(b.id)); return { ok: true }; }
+  if (b.op === 'chat_clear') { for (const m of await find('chatmsg', 'uid', String(b.uid))) await remove('chatmsg', m.id); return { ok: true }; }
+  if (b.op === 'inbox') {
+    const threads = {};
+    for (const m of (await find('chatmsg')).sort((x, y) => x.at - y.at)) {
+      const t = threads[m.uid] ||= { uid: m.uid, unread: 0 };
+      Object.assign(t, { name: m.name, barcode: m.barcode, center: m.center, last: m.text.slice(0, 80), at: m.at });
+      if (m.from === 's' && !m.seen) t.unread++;
+    }
+    return { threads: Object.values(threads).sort((x, y) => y.at - x.at), notices: (await find('notices')).sort((x, y) => y.at - x.at) };
+  }
+  if (b.op === 'unread') {
+    if (adm) return { count: (await find('chatmsg', 'from', 's')).filter(m => !m.seen).length + (await find('notices')).length };
+    return { count: (await find('chatmsg', 'uid', c.uid)).filter(m => m.from === 'd' && !m.seen).length };
+  }
+
+  // the rest works on one student: developers choose who, students only ever get themselves
+  const uid = adm ? String(b.uid || '') : c.uid;
+  const s = uid && await c.get('students', uid);
+
+  if (b.op === 'chat_list') {
+    if (!uid) deny();
+    const list = (await find('chatmsg', 'uid', uid)).sort((x, y) => x.at - y.at);
+    for (const m of list) if (!m.seen && m.from === (adm ? 's' : 'd')) { const { id, ...data } = m; await put(env, 'chatmsg', id, { ...data, seen: true }); }
+    return { messages: list.slice(-200).map(m => ({ id: m.id, from: m.from, text: m.text, paper: m.paper, at: m.at })) };
+  }
+  if (!s) deny('Student not found.');
+
+  if (b.op === 'chat_send') {
+    const text = String(b.text || '').trim().slice(0, 1000);
+    if (!text) deny('Write a message first.');
+    if (!adm && (await find('chatmsg', 'uid', uid)).filter(m => m.from === 's' && !m.seen).length >= 20) deny('Please wait for a reply before sending more messages.');
+    const p = b.pid ? await c.get('papers', String(b.pid)) : null, at = Date.now();
+    await put(env, 'chatmsg', `${uid}_${at}_${Math.random().toString(36).slice(2, 7)}`,
+      { uid, from: adm ? 'd' : 's', text, paper: p ? p.title : '', at, seen: false, name: s.fullName || '', barcode: s.barcode || '', center: s.center || '' });
+    return { ok: true };
+  }
+
+  // center alerts: marks a developer saved under a center the student is not registered at
+  if (adm) return { alert: null };
+  const seen = new Set((await find('alertseen', 'uid', uid)).map(x => x.key));
+  const wrong = (await find('marks', 'nic', skeyOf(s)))
+    .filter(m => m.devAt && m.center && s.center && m.center !== s.center && !seen.has(m.pid + '|' + m.center))
+    .sort((x, y) => y.devAt - x.devAt);
+
+  if (b.op === 'centeralert') {
+    const request = await c.get('changeRequests', uid);
+    for (const m of wrong) {
+      if (request && request.status === 'pending' && request.toCenter === m.center) continue;   // already asked for it
+      const p = await c.get('papers', m.pid);
+      if (p) return { alert: { pid: m.pid, title: p.title || '', center: m.center } };
+    }
+    return { alert: null };
+  }
+  const hit = wrong.find(m => m.pid === String(b.pid));
+  if (!hit) return { ok: true };
+  const p = await c.get('papers', hit.pid);
+  await put(env, 'notices', `${uid}_${hit.pid}`, { uid, name: s.fullName || '', barcode: s.barcode || '', registered: s.center, markCenter: hit.center, title: (p && p.title) || '', at: Date.now() });
+  for (const m of wrong.filter(x => x.center === hit.center)) await put(env, 'alertseen', `${uid}_${m.pid}_${m.center}`, { uid, key: m.pid + '|' + m.center });
+  return { ok: true };
+}
+
 /* ---------- who may read what ---------- */
 async function canRead(c, col, id, d) {
   switch (col) {
@@ -250,6 +326,7 @@ const clean = d => { const o = {}; for (const [k, v] of Object.entries(d || {}))
 async function handle(b, uid, env, origin) {
   const c = ctxOf(env, uid), { op, col } = b; let id = b.id;
   if (op === 'signupcheck') return signupCheck(c, b);
+  if (INBOX_OPS.includes(op)) return inboxOp(c, b);
   if (op === 'examinermarks') return examinerMarks(c, b);
   if (op === 'loginemail') return loginEmail(c, b, origin);
   if (op !== 'myranks' && op !== 'mymarks' && op !== 'deleteuser' && !COLS.includes(col)) deny('Unknown collection');
@@ -379,6 +456,7 @@ async function handle(b, uid, env, origin) {
     const final = (op === 'update' || (op === 'set' && b.merge)) ? { ...(ex || {}), ...patch } : patch;
     if (JSON.stringify(final).length > 200000) deny('Record too large.');
     if (!(await canWrite(c, col, id, ex, patch, final))) deny();
+    if (col === 'marks') { if (await c.isAdmin()) final.devAt = Date.now(); }   // triggers the student's center check
     await put(env, col, id, final);
     return { id };
   }
