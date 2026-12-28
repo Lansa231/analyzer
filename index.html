@@ -568,7 +568,7 @@ import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, on
          signOut, sendPasswordResetEmail, updateProfile, deleteUser }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, doc, setDoc, getDoc, getDocs, addDoc, updateDoc, deleteDoc,
-         collection, query, where, onSnapshot, serverTimestamp, myRanks, myMarks, deleteAuthUser, signupCheck, loginEmail }
+         collection, query, where, onSnapshot, serverTimestamp, myRanks, myMarks, deleteAuthUser, signupCheck, loginEmail, examinerMarks }
   from "./d1-shim.js";
 
 /* ============================== HELPERS ============================== */
@@ -2114,6 +2114,7 @@ async function examinerDash(){
           <button type="button" class="side-item ${state.etab==='students'?'active':''}" data-etab="students"><i data-lucide="graduation-cap"></i> Students</button>
           <button type="button" class="side-item ${state.etab==='attendance'?'active':''}" data-etab="attendance"><i data-lucide="calendar-check"></i> My Attendance</button>
           <button type="button" class="side-item ${state.etab==='totalatt'?'active':''}" data-etab="totalatt"><i data-lucide="clipboard-list"></i> Total Attendance</button>
+          <button type="button" class="side-item ${state.etab==='marks'?'active':''}" data-etab="marks"><i data-lucide="trending-up"></i> Marks</button>
         </div>
       </aside>
       <div class="dash-main" id="etabBody"></div>
@@ -2135,7 +2136,40 @@ async function examinerDash(){
    if(state.etab === 'students') examinerStudents({papers, students, studentsAll, att, batch});
   else if(state.etab === 'attendance') examinerAttendance({papers, students, studentsAll, att, batch});
   else if(state.etab === 'totalatt') examinerTotalAttendance({papers, students, studentsAll, att, batch});
+  else if(state.etab === 'marks') examinerMarksTab(papers);
   else examinerProfile();
+}
+
+/* released marks of one paper, for this examiner's center */
+async function examinerMarksTab(papers){
+  const host = $("#etabBody"); if(!host) return;
+  const list = papers.filter(p=>p.published===true).sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')));
+  if(!list.length){
+    host.innerHTML = '<div class="card"><h2>Marks</h2><p class="sub">No marks have been released for this batch yet.</p></div>';
+    return;
+  }
+  const sel = list.find(p=>p.id===state.exPaper) || list[0];
+  state.exPaper = sel.id;
+  host.innerHTML = `<div class="card"><h2><i data-lucide="trending-up"></i> Marks · ${esc(profile.center||'—')}</h2>
+    <label>Paper</label><select id="exP">${list.map(p=>`<option value="${p.id}"${p.id===sel.id?' selected':''}>${esc(p.title)} (${esc(p.date||'no date')})</option>`).join('')}</select>
+    <label>Search</label><input id="exQ" placeholder="Name or barcode" autocomplete="off">
+    <div id="exBody"><p class="sub">Loading…</p></div></div>`;
+  $("#exP").onchange = e => { state.exPaper = e.target.value; examinerMarksTab(papers); };
+  const body = $("#exBody");
+  try{
+    const { rows, max } = await examinerMarks(sel.id);
+    if(!body.isConnected) return;   // another tab or paper was opened meanwhile
+    if(!rows.length){ body.innerHTML = '<p class="sub">No marks for your center on this paper.</p>'; return; }
+    const avg = Math.round(rows.reduce((t,r)=>t+r.mark,0)/rows.length*10)/10;
+    body.innerHTML = `<p class="sub" style="margin:12px 0 6px"><b>${rows.length}</b> student${rows.length===1?'':'s'} · average <b>${avg}</b> / ${max} · highest <b>${rows[0].mark}</b></p>
+      <div class="tbl-wrap"><table><tr><th>Center rank</th><th>Name</th><th>Barcode</th><th>School</th><th>Marks</th></tr>
+      ${rows.map(r=>`<tr data-q="${esc((r.name+' '+r.barcode).toLowerCase())}"><td>${1+rows.filter(x=>x.mark>r.mark).length}</td><td><b>${esc(r.name||'—')}</b></td><td class="mono">${esc(r.barcode||'—')}</td><td>${esc(r.school||'—')}</td><td class="mono"><b>${r.mark}</b> / ${max}</td></tr>`).join('')}
+      </table></div>`;
+    $("#exQ").oninput = e => {
+      const v = e.target.value.trim().toLowerCase();
+      body.querySelectorAll('tr[data-q]').forEach(tr=>tr.style.display = tr.dataset.q.includes(v) ? '' : 'none');
+    };
+  }catch(e){ if(body.isConnected) body.innerHTML = `<div class="err">${esc(friendly(e))}</div>`; }
 }
 
 function examinerProfile(){
