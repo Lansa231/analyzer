@@ -71,7 +71,13 @@ fun Home(s: UiState, data: Data, vm: MainViewModel) {
     val student = data.role == "students"
     val nav = rememberNavController()
     val route = nav.currentBackStackEntryAsState().value?.destination?.route ?: "home"
-    val tabs = listOf("home" to Icons.Filled.Home, (if (student) "results" else "students") to Icons.Filled.List, "profile" to Icons.Filled.Person)
+    val tabs = buildList {
+        add("home" to Icons.Filled.Home)
+        if (student) { add("results" to Icons.Filled.List); add("ask" to Icons.Filled.Email) }
+        else { add("papers" to Icons.Filled.Edit); add("students" to Icons.Filled.List) }
+        if (data.role == "admins") add("inbox" to Icons.Filled.Email)
+        add("profile" to Icons.Filled.Person)
+    }
     Scaffold(
         topBar = { TopAppBar(title = { Text("S.K. Wellala") }) },
         bottomBar = {
@@ -102,6 +108,9 @@ fun Home(s: UiState, data: Data, vm: MainViewModel) {
                         }
                     }
                 }
+                composable("ask") { Chat(vm.repo, null) }
+                composable("papers") { Papers(vm.repo, data) }
+                composable("inbox") { Inbox(vm.repo) }
                 composable("results") { Page { items(data.results) { ResultCard(it) } } }
                 composable("students") {
                     var q by rememberSaveable { mutableStateOf("") }

@@ -11,7 +11,7 @@ import kotlinx.coroutines.withContext
 data class UiState(val signedIn: Boolean, val busy: Boolean = false, val data: Data? = null, val message: String? = null)
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
-    private val repo = Repository(app)
+    val repo = Repository(app)
     private val _state = MutableStateFlow(UiState(repo.signedIn))
     val state = _state.asStateFlow()
     init { if (repo.signedIn) refresh() }

@@ -15,6 +15,7 @@ class Repository(context: Context) {
     private val prefs = context.getSharedPreferences("session", Context.MODE_PRIVATE)
     private val http = OkHttpClient()
     private var token: String? = null
+    private var tokenAt = 0L
     val signedIn get() = prefs.contains("refresh")
 
     private fun post(url: String, body: JSONObject, auth: Boolean = false): JSONObject {
@@ -43,11 +44,53 @@ class Repository(context: Context) {
     fun resetPassword(email: String) { firebase("sendOobCode", JSONObject().put("requestType", "PASSWORD_RESET").put("email", email)) }
     fun logout() { prefs.edit().clear().apply(); token = null }
 
-    fun load(): Data {
+    private fun refreshToken(): String {
         val a = post("https://securetoken.googleapis.com/v1/token?key=$KEY",
             JSONObject().put("grant_type", "refresh_token").put("refresh_token", prefs.getString("refresh", "")))
         token = a.getString("id_token")
-        val uid = a.getString("user_id")
+        tokenAt = System.currentTimeMillis()
+        return a.getString("user_id")
+    }
+
+    /** Any API operation; renews the sign-in token before it expires. */
+    fun call(vararg pairs: Pair<String, Any>): JSONObject {
+        if (System.currentTimeMillis() - tokenAt > 50 * 60_000) refreshToken()
+        return api(*pairs)
+    }
+
+    fun marksFor(paper: String, role: String, center: String): List<JSONObject> {
+        if (role == "examiners") {
+            val rows = call("op" to "examinermarks", "pid" to paper).getJSONArray("rows")
+            return List(rows.length()) { rows.getJSONObject(it) }
+        }
+        if (System.currentTimeMillis() - tokenAt > 50 * 60_000) refreshToken()
+        val all = if (role == "admins") list("marks", "pid", paper) else list("marks", "center", center)
+        return all.filter { it.optString("pid") == paper }
+    }
+
+    /** Developer: record attendance and the mark, the same way the website does. */
+    fun saveMark(paper: JSONObject, barcode: String, mark: Double, centerOverride: String): String {
+        val pid = paper.getString("id")
+        val max = paper.optDouble("max", 100.0)
+        require(mark in 0.0..max) { "Mark must be 0 to $max" }
+        if (System.currentTimeMillis() - tokenAt > 50 * 60_000) refreshToken()
+        val s = list("students", "barcode", barcode).firstOrNull() ?: list("pending", "barcode", barcode).firstOrNull()
+            ?: error("Barcode not found")
+        val batch = paper.optString("batch").ifEmpty { "2027 A/L" }
+        check(s.optString("batch").ifEmpty { "2027 A/L" } == batch) { "Student is in another batch" }
+        val key = s.optString("skey").ifEmpty { s.optString("nic") }.ifEmpty { s.getString("id") }
+        val name = s.optString("fullName")
+        val center = centerOverride.ifBlank { s.optString("center") }
+        val base = JSONObject().put("pid", pid).put("nic", key).put("name", name).put("center", center)
+        val attendance = JSONObject(base.toString()).put("barcode", barcode).put("batch", batch)
+            .put("byRole", "developer").put("at", System.currentTimeMillis())
+        call("op" to "set", "col" to "attendance", "id" to "${pid}_$key", "data" to attendance, "merge" to true)
+        call("op" to "set", "col" to "marks", "id" to "${pid}_$key", "data" to base.put("mark", mark))
+        return "$name: $mark saved"
+    }
+
+    fun load(): Data {
+        val uid = refreshToken()
         var role = ""
         var me = JSONObject()
         for (col in listOf("admins", "teachers", "examiners", "students")) {
@@ -68,11 +111,12 @@ class Repository(context: Context) {
                 mark?.let { Result(p.optString("title"), p.optString("date"), it.toDouble(), p.optDouble("max", 100.0)) }
             }
         } else students = list("students", if (role == "admins") null else me.optString("center"))
-        return Data(role, me, results, students)
+        return Data(role, me, results, students, papers)
     }
-    private fun list(col: String, center: String?): List<JSONObject> {
+    private fun list(col: String, center: String?) = list(col, "center", center)
+    private fun list(col: String, field: String, value: String?): List<JSONObject> {
         val where = JSONArray()
-        if (center != null) where.put(JSONObject().put("f", "center").put("op", "==").put("v", center))
+        if (value != null) where.put(JSONObject().put("f", field).put("op", "==").put("v", value))
         val docs = api("op" to "list", "col" to col, "where" to where).getJSONArray("docs")
         return List(docs.length()) { docs.getJSONObject(it).let { d -> d.getJSONObject("data").put("id", d.getString("id")) } }
     }
@@ -81,4 +125,4 @@ class Repository(context: Context) {
 data class Result(val title: String, val date: String, val mark: Double, val max: Double) {
     val percent get() = if (max > 0) (mark / max).toFloat().coerceIn(0f, 1f) else 0f
 }
-data class Data(val role: String, val me: JSONObject, val results: List<Result>, val students: List<JSONObject>)
+data class Data(val role: String, val me: JSONObject, val results: List<Result>, val students: List<JSONObject>, val papers: List<JSONObject>)

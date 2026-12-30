@@ -2,7 +2,7 @@ plugins { id("com.android.application"); id("org.jetbrains.kotlin.android"); id(
 android {
     namespace = "lk.wellala.portal"
     compileSdk = 35
-    defaultConfig { applicationId = "lk.wellala.portal"; minSdk = 24; targetSdk = 35; versionCode = 3; versionName = "2.0" }
+    defaultConfig { applicationId = "lk.wellala.portal"; minSdk = 24; targetSdk = 35; versionCode = 4; versionName = "2.1" }
     buildTypes { debug { applicationIdSuffix = ".preview" } }
     buildFeatures { compose = true }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
@@ -15,5 +15,6 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.9.3")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
     implementation("androidx.navigation:navigation-compose:2.8.5")
+    implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
 }
