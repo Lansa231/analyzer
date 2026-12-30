@@ -33,5 +33,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         repo.resetPassword(email.trim())
         _state.update { it.copy(message = "Password reset email sent") }
     }
+    fun register(form: org.json.JSONObject, password: String) = run { repo.register(form, password); fetch() }
     fun logout() { repo.logout(); _state.value = UiState(false) }
 }

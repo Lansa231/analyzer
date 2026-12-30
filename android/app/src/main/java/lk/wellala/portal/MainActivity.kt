@@ -45,7 +45,10 @@ class MainActivity : ComponentActivity() {
 fun App(vm: MainViewModel = viewModel()) {
     val s by vm.state.collectAsState()
     when {
-        !s.signedIn -> Login(s, vm)
+        !s.signedIn -> {
+            var joining by rememberSaveable { mutableStateOf(false) }
+            if (joining) Register(s, vm) { joining = false } else Login(s, vm) { joining = true }
+        }
         s.data == null -> Column(Modifier.safeDrawingPadding().padding(24.dp)) {
             if (s.busy) Splash()
             else {
@@ -59,7 +62,7 @@ fun App(vm: MainViewModel = viewModel()) {
 }
 
 @Composable
-fun Login(s: UiState, vm: MainViewModel) {
+fun Login(s: UiState, vm: MainViewModel, join: () -> Unit) {
     var id by rememberSaveable { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     Column(Modifier.safeDrawingPadding().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -69,6 +72,7 @@ fun Login(s: UiState, vm: MainViewModel) {
             visualTransformation = PasswordVisualTransformation())
         Button({ vm.login(id, password) }, Modifier.fillMaxWidth(), enabled = !s.busy) { Text(if (s.busy) "Please wait…" else "Log in") }
         TextButton({ vm.reset(id) }) { Text("Forgot password?") }
+        OutlinedButton(join, Modifier.fillMaxWidth()) { Text("New student? Create account") }
         s.message?.let { Text(it) }
     }
 }
@@ -105,10 +109,12 @@ fun Home(s: UiState, data: Data, vm: MainViewModel) {
                 composable("ranks") { Ranks(vm.repo, data) }
                 composable("attend") { Attendance(vm.repo, data) }
                 composable("approve") { Approvals(vm.repo) }
+                composable("payments") { Payments(vm.repo, data) }
                 composable("home") {
                     Page {
                         item { Hero(data) }
                         if (data.role == "admins") item { Button({ nav.navigate("approve") }, Modifier.fillMaxWidth()) { Text("Approve new accounts") } }
+                        if (data.role == "admins") item { OutlinedButton({ nav.navigate("payments") }, Modifier.fillMaxWidth()) { Text("Payments") } }
                         s.message?.let { item { Text(it, color = MaterialTheme.colorScheme.error) } }
                         if (student) {
                             val r = data.results

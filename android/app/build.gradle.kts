@@ -2,7 +2,7 @@ plugins { id("com.android.application"); id("org.jetbrains.kotlin.android"); id(
 android {
     namespace = "lk.wellala.portal"
     compileSdk = 35
-    defaultConfig { applicationId = "lk.wellala.portal"; minSdk = 24; targetSdk = 35; versionCode = 6; versionName = "3.1" }
+    defaultConfig { applicationId = "lk.wellala.portal"; minSdk = 24; targetSdk = 35; versionCode = 7; versionName = "3.2" }
     buildTypes { debug { applicationIdSuffix = ".preview" } }
     buildFeatures { compose = true }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }

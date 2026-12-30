@@ -24,10 +24,13 @@ class Task(private val scope: CoroutineScope) {
         busy = true
         message = ""
         scope.launch {
-            try { done(withContext(Dispatchers.IO) { work() }) }
+            try {
+                val result = withContext(Dispatchers.IO) { work() }
+                busy = false // so the next step can start a new job
+                done(result)
+            }
             catch (e: CancellationException) { throw e }
-            catch (e: Exception) { message = e.message ?: "Something went wrong" }
-            finally { busy = false }
+            catch (e: Exception) { busy = false; message = e.message ?: "Something went wrong" }
         }
     }
 }

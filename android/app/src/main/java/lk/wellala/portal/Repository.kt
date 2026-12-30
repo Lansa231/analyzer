@@ -111,6 +111,42 @@ class Repository(context: Context) {
         return "${s.optString("fullName")} marked present"
     }
 
+    /** Dropdown values, readable before login: centers and payment methods. */
+    fun lists(): Pair<List<String>, List<String>> {
+        val d = api("op" to "get", "col" to "settings", "id" to "lists").optJSONObject("data")
+        fun read(key: String) = d?.optJSONArray(key)?.let { a -> List(a.length()) { a.getString(it) } }.orEmpty()
+        return read("centers") to read("payMethods")
+    }
+
+    /** Same steps as the website's sign-up, with the account removed again if saving fails. */
+    fun register(form: JSONObject, password: String) {
+        val nic = form.getString("nic")
+        val bc = form.getString("barcode")
+        val email = form.getString("email")
+        token = null
+        val check = api("op" to "signupcheck", "nic" to nic, "barcode" to bc)
+        kotlin.check(!check.optBoolean("nicTaken")) { "An account with this NIC already exists" }
+        kotlin.check(!check.optBoolean("bcTaken")) { "An account with this barcode already exists" }
+        val key = if (check.isNull("pendingKey")) nic else check.getString("pendingKey")
+        val account = firebase("signUp", JSONObject().put("email", email).put("password", password).put("returnSecureToken", true))
+        val uid = account.getString("localId")
+        token = account.getString("idToken")
+        tokenAt = System.currentTimeMillis()
+        try {
+            form.put("skey", key).put("verified", false).put("createdAt", JSONObject().put("__ts", true))
+            api("op" to "set", "col" to "students", "id" to uid, "data" to form)
+            val index = JSONObject().put("uid", uid).put("email", email).put("skey", key)
+            api("op" to "set", "col" to "nics", "id" to nic, "data" to index)
+            api("op" to "set", "col" to "barcodes", "id" to bc, "data" to index)
+        } catch (e: Exception) {
+            runCatching { firebase("delete", JSONObject().put("idToken", token)) }
+            token = null
+            throw e
+        }
+        for (id in listOf(nic, "BC$bc")) runCatching { api("op" to "delete", "col" to "pending", "id" to id) }
+        prefs.edit().putString("refresh", account.getString("refreshToken")).apply()
+    }
+
     fun load(): Data {
         val uid = refreshToken()
         var role = ""
