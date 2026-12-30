@@ -89,6 +89,28 @@ class Repository(context: Context) {
         return "$name: $mark saved"
     }
 
+    fun rows(col: String, center: String? = null): List<JSONObject> {
+        if (System.currentTimeMillis() - tokenAt > 50 * 60_000) refreshToken()
+        return list(col, center)
+    }
+
+    fun markPresent(paper: JSONObject, barcode: String, data: Data): String {
+        val center = if (data.role == "admins") null else data.me.optString("center")
+        val s = (if (center == null) rows("students") else data.students).firstOrNull { it.optString("barcode").equals(barcode, true) }
+            ?: rows("pending", center).firstOrNull { it.optString("barcode").equals(barcode, true) }
+            ?: error("Barcode not found in your center")
+        val batch = paper.optString("batch").ifEmpty { "2027 A/L" }
+        check(s.optString("batch").ifEmpty { "2027 A/L" } == batch) { "Student is in another batch" }
+        val key = s.optString("skey").ifEmpty { s.optString("nic") }.ifEmpty { s.getString("id") }
+        val pid = paper.getString("id")
+        val record = JSONObject().put("pid", pid).put("nic", key).put("barcode", barcode).put("name", s.optString("fullName"))
+            .put("center", center ?: s.optString("center")).put("batch", batch)
+            .put("by", data.me.optString("fullName")).put("byRole", if (center == null) "developer" else "teacher")
+            .put("at", System.currentTimeMillis())
+        call("op" to "set", "col" to "attendance", "id" to "${pid}_$key", "data" to record, "merge" to true)
+        return "${s.optString("fullName")} marked present"
+    }
+
     fun load(): Data {
         val uid = refreshToken()
         var role = ""

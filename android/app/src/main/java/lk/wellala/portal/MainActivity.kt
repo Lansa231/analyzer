@@ -5,6 +5,8 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.*
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -27,9 +29,14 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            val colors = if (isSystemInDarkTheme()) darkColorScheme(primary = Color(0xFF81C995))
-                else lightColorScheme(primary = Color(0xFF1B7F4B))
-            MaterialTheme(colors) { Surface(Modifier.fillMaxSize()) { App() } }
+            val prefs = remember { getSharedPreferences("ui", MODE_PRIVATE) }
+            var mode by remember { mutableStateOf(prefs.getString("mode", "auto")!!) }
+            AppTheme(mode) {
+                CompositionLocalProvider(LocalMode provides (mode to {
+                    mode = when (mode) { "auto" -> "light"; "light" -> "dark"; else -> "auto" }
+                    prefs.edit().putString("mode", mode).apply()
+                })) { Surface(Modifier.fillMaxSize()) { App() } }
+            }
         }
     }
 }
@@ -40,7 +47,7 @@ fun App(vm: MainViewModel = viewModel()) {
     when {
         !s.signedIn -> Login(s, vm)
         s.data == null -> Column(Modifier.safeDrawingPadding().padding(24.dp)) {
-            if (s.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+            if (s.busy) Splash()
             else {
                 Text(s.message ?: "Could not load")
                 Button(vm::refresh) { Text("Try again") }
@@ -75,11 +82,13 @@ fun Home(s: UiState, data: Data, vm: MainViewModel) {
         add("home" to Icons.Filled.Home)
         if (student) { add("results" to Icons.Filled.List); add("ask" to Icons.Filled.Email) }
         else { add("papers" to Icons.Filled.Edit); add("students" to Icons.Filled.List) }
+        if (student) add("ranks" to Icons.Filled.Star)
+        if (data.role == "admins" || data.role == "teachers") add("attend" to Icons.Filled.CheckCircle)
         if (data.role == "admins") add("inbox" to Icons.Filled.Email)
         add("profile" to Icons.Filled.Person)
     }
     Scaffold(
-        topBar = { TopAppBar(title = { Text("S.K. Wellala") }) },
+        topBar = { GradientBar() },
         bottomBar = {
             NavigationBar {
                 tabs.forEach { (name, icon) ->
@@ -90,10 +99,16 @@ fun Home(s: UiState, data: Data, vm: MainViewModel) {
         }
     ) { pad ->
         PullToRefreshBox(s.busy, vm::refresh, Modifier.padding(pad).fillMaxSize()) {
-            NavHost(nav, "home") {
+            NavHost(nav, "home",
+                enterTransition = { fadeIn(tween(350)) + slideInVertically(tween(350)) { it / 10 } },
+                exitTransition = { fadeOut(tween(200)) }) {
+                composable("ranks") { Ranks(vm.repo, data) }
+                composable("attend") { Attendance(vm.repo, data) }
+                composable("approve") { Approvals(vm.repo) }
                 composable("home") {
                     Page {
-                        item { Text("Hello, ${data.me.optString("fullName", "Developer")}", style = MaterialTheme.typography.headlineSmall) }
+                        item { Hero(data) }
+                        if (data.role == "admins") item { Button({ nav.navigate("approve") }, Modifier.fillMaxWidth()) { Text("Approve new accounts") } }
                         s.message?.let { item { Text(it, color = MaterialTheme.colorScheme.error) } }
                         if (student) {
                             val r = data.results
@@ -150,6 +165,6 @@ fun ResultCard(r: Result) = ElevatedCard(Modifier.fillMaxWidth()) {
     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("${r.title}  ${r.date}")
         Text("${r.mark} / ${r.max}", style = MaterialTheme.typography.headlineSmall)
-        LinearProgressIndicator({ r.percent }, Modifier.fillMaxWidth())
+        AnimatedBar(r.percent)
     }
 }
