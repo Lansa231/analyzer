@@ -41,15 +41,20 @@ fun rememberTask(): Task {
 private fun JSONArray.objects() = List(length()) { getJSONObject(it) }
 
 @Composable
-fun Papers(repo: Repository, data: Data) {
+fun Papers(repo: Repository, data: Data, onChanged: () -> Unit) {
     var open by remember { mutableStateOf<JSONObject?>(null) }
     val paper = open
     if (paper == null) Page {
+        if (data.role == "admins") item { NewPaper(repo, onChanged) }
         items(data.papers.filter { data.role != "examiners" || it.optBoolean("published") }) { p ->
             ElevatedCard({ open = p }, Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp)) {
                     Text(p.optString("title"), style = MaterialTheme.typography.titleMedium)
                     Text("${p.optString("batch")}  ${p.optString("date")}")
+                    if (data.role == "admins") {
+                        PaperSwitch(repo, p, "published", "Marks published", onChanged)
+                        PaperSwitch(repo, p, "ranksPublished", "Ranks released", onChanged)
+                    }
                 }
             }
         }

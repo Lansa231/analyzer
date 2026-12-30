@@ -124,10 +124,11 @@ fun Home(s: UiState, data: Data, vm: MainViewModel) {
                     }
                 }
                 composable("ask") { Chat(vm.repo, null) }
-                composable("papers") { Papers(vm.repo, data) }
+                composable("papers") { Papers(vm.repo, data, vm::refresh) }
                 composable("inbox") { Inbox(vm.repo) }
                 composable("results") { Page { items(data.results) { ResultCard(it) } } }
                 composable("students") {
+                    if (data.role == "admins") { EditStudents(vm.repo, vm::refresh); return@composable }
                     var q by rememberSaveable { mutableStateOf("") }
                     Page {
                         item { OutlinedTextField(q, { q = it }, Modifier.fillMaxWidth(), label = { Text("Name or barcode") }) }
