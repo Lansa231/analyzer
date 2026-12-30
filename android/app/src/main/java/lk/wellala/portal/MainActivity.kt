@@ -1,0 +1,146 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+package lk.wellala.portal
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.compose.*
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContent {
+            val colors = if (isSystemInDarkTheme()) darkColorScheme(primary = Color(0xFF81C995))
+                else lightColorScheme(primary = Color(0xFF1B7F4B))
+            MaterialTheme(colors) { Surface(Modifier.fillMaxSize()) { App() } }
+        }
+    }
+}
+
+@Composable
+fun App(vm: MainViewModel = viewModel()) {
+    val s by vm.state.collectAsState()
+    when {
+        !s.signedIn -> Login(s, vm)
+        s.data == null -> Column(Modifier.safeDrawingPadding().padding(24.dp)) {
+            if (s.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+            else {
+                Text(s.message ?: "Could not load")
+                Button(vm::refresh) { Text("Try again") }
+                TextButton(vm::logout) { Text("Log out") }
+            }
+        }
+        else -> Home(s, s.data!!, vm)
+    }
+}
+
+@Composable
+fun Login(s: UiState, vm: MainViewModel) {
+    var id by rememberSaveable { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    Column(Modifier.safeDrawingPadding().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("S.K. Wellala Biology", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
+        OutlinedTextField(id, { id = it }, Modifier.fillMaxWidth(), label = { Text("Email, NIC or barcode") }, singleLine = true)
+        OutlinedTextField(password, { password = it }, Modifier.fillMaxWidth(), label = { Text("Password") }, singleLine = true,
+            visualTransformation = PasswordVisualTransformation())
+        Button({ vm.login(id, password) }, Modifier.fillMaxWidth(), enabled = !s.busy) { Text(if (s.busy) "Please wait…" else "Log in") }
+        TextButton({ vm.reset(id) }) { Text("Forgot password?") }
+        s.message?.let { Text(it) }
+    }
+}
+
+@Composable
+fun Home(s: UiState, data: Data, vm: MainViewModel) {
+    val student = data.role == "students"
+    val nav = rememberNavController()
+    val route = nav.currentBackStackEntryAsState().value?.destination?.route ?: "home"
+    val tabs = listOf("home" to Icons.Filled.Home, (if (student) "results" else "students") to Icons.Filled.List, "profile" to Icons.Filled.Person)
+    Scaffold(
+        topBar = { TopAppBar(title = { Text("S.K. Wellala") }) },
+        bottomBar = {
+            NavigationBar {
+                tabs.forEach { (name, icon) ->
+                    NavigationBarItem(route == name, { nav.navigate(name) { popUpTo("home"); launchSingleTop = true } },
+                        { Icon(icon, null) }, label = { Text(name.replaceFirstChar { it.uppercase() }) })
+                }
+            }
+        }
+    ) { pad ->
+        PullToRefreshBox(s.busy, vm::refresh, Modifier.padding(pad).fillMaxSize()) {
+            NavHost(nav, "home") {
+                composable("home") {
+                    Page {
+                        item { Text("Hello, ${data.me.optString("fullName", "Developer")}", style = MaterialTheme.typography.headlineSmall) }
+                        s.message?.let { item { Text(it, color = MaterialTheme.colorScheme.error) } }
+                        if (student) {
+                            val r = data.results
+                            item { Info("Released papers", "${r.size}") }
+                            if (r.isNotEmpty()) {
+                                item { Info("Average", "${(r.map { it.percent }.average() * 100).toInt()}%") }
+                                item { ResultCard(r.first()) }
+                            } else item { Text("No released marks yet") }
+                        } else {
+                            item { Info("Students", "${data.students.size}") }
+                            item { Info("Center", data.me.optString("center", "All centers")) }
+                        }
+                    }
+                }
+                composable("results") { Page { items(data.results) { ResultCard(it) } } }
+                composable("students") {
+                    var q by rememberSaveable { mutableStateOf("") }
+                    Page {
+                        item { OutlinedTextField(q, { q = it }, Modifier.fillMaxWidth(), label = { Text("Name or barcode") }) }
+                        items(data.students.filter { (it.optString("fullName") + it.optString("barcode")).contains(q, true) }) {
+                            Info(it.optString("fullName"), "${it.optString("barcode")} · ${it.optString("batch")}")
+                        }
+                    }
+                }
+                composable("profile") {
+                    Page {
+                        listOf("fullName", "barcode", "batch", "center", "school", "mobile", "email").filter { data.me.has(it) }
+                            .forEach { key -> item { Info(key, data.me.optString(key)) } }
+                        item { Button(vm::logout) { Text("Log out") } }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun Page(content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) =
+    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp), content = content)
+
+@Composable
+fun Info(label: String, value: String) = ElevatedCard(Modifier.fillMaxWidth()) {
+    Column(Modifier.padding(16.dp)) {
+        Text(label, style = MaterialTheme.typography.labelMedium)
+        Text(value, style = MaterialTheme.typography.titleLarge)
+    }
+}
+
+@Composable
+fun ResultCard(r: Result) = ElevatedCard(Modifier.fillMaxWidth()) {
+    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("${r.title}  ${r.date}")
+        Text("${r.mark} / ${r.max}", style = MaterialTheme.typography.headlineSmall)
+        LinearProgressIndicator({ r.percent }, Modifier.fillMaxWidth())
+    }
+}
